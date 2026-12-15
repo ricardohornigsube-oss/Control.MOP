@@ -21,3 +21,10 @@ test('el script completo de la página conserva sintaxis válida',()=>{
   assert.equal(scripts.length,1);
   assert.doesNotThrow(()=>new vm.Script(scripts[0][1]));
 });
+
+test('cada fila de reporte permite abrir su expediente',()=>{
+  const context=vm.createContext({filasReporte:()=>[['Servicio','PROCESO-1','Prueba','RFI','Ana','','','',0,0,0]],reporteActivo:'cartera',REPORTES:{cartera:'Cartera'},filterPanel:()=>'',esc:String,money:String});
+  vm.runInContext(line('reporteVista'),context);
+  const markup=context.reporteVista([]);
+  assert.match(markup,/data-act="open" data-id="PROCESO-1"/);
+});
