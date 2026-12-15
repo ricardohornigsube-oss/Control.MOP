@@ -1,0 +1,23 @@
+export async function consultar(ruta) {
+  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') {
+    const path=ruta.split('?')[0];
+    const vacios={
+      '/api/me':{role:'lector'},'/api/processes':{processes:[]},'/api/services':{services:[]},
+      '/api/dashboard':{processes:0,stages:{rfi:0,licitacion:0,contrato:0,otras:0},contracts:0,continuity:{iniciar_sucesor:0}},
+      '/api/financial-dashboard':{scope:'vista pública sin datos',as_of:'Sin conexión',contracts:[],excluded_missing_tender:[],totals:{current:0,planned:0,invoiced:0,paid:0,balance:0}}
+    };
+    if (!(path in vacios)) throw new Error('Vista pública sin conexión al sistema.');
+    return vacios[path];
+  }
+  const respuesta = await fetch(ruta, {credentials: 'same-origin'});
+  if (!respuesta.ok) throw new Error(respuesta.status === 401 ? 'Inicia sesión en la aplicación principal.' : 'No fue posible consultar los datos.');
+  return respuesta.json();
+}
+
+export async function guardar(ruta, datos) {
+  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') throw new Error('La vista pública no permite guardar datos.');
+  const respuesta = await fetch(ruta, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)});
+  const cuerpo = await respuesta.json();
+  if (!respuesta.ok) throw new Error(cuerpo.error || 'No fue posible guardar los datos.');
+  return cuerpo;
+}

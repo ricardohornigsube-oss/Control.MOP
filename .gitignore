@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.db
+*.db-*
+*.env
+.env*
+node_modules/
+dist/
+respaldos/
+uploads/
+documentos_privados/
+*.log
