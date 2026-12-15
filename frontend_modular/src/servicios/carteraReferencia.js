@@ -9,7 +9,8 @@ export function mapearCartera(registros){
     services:servicios.map(nombre=>({id:nombre,name:nombre})),
     processes:registros.map(p=>({id:p.id,name:p.name,service:p.serviceKey||'Sin servicio',
       service_id:String(p.serviceKey||'').trim(),stage:p.stage||'',responsible:p.owner||'',
-      rfi_id:p.rfiId||'',tender_id:p.mp||'',rfi_year:p.year||'',tender_year:p.tenderYear||''}))
+      rfi_id:p.rfiId||'',tender_id:p.mp||'',rfi_year:p.year||'',tender_year:p.tenderYear||'',
+      contract_amount:p.contractAmount??'',contract_start:p.contractStart||'',contract_months:p.contractMonths??'',contract_end:p.endDate||''}))
   };
 }
 

@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {leerRegistrosReferencia} from '../servicios/carteraReferencia.js';
 import {agregarNotaLocal,TIPOS_BITACORA} from '../servicios/bitacoraLocal.js';
+import ResumenFinancieroLocal from '../componentes/ResumenFinancieroLocal.jsx';
 
 export default function ExpedienteReferencia({proceso,volver}){
   const [registros,setRegistros]=useState(null),[error,setError]=useState(''),[tipo,setTipo]=useState('');
@@ -13,6 +14,7 @@ export default function ExpedienteReferencia({proceso,volver}){
     <h2>{proceso.name}</h2><p>{proceso.service} · {proceso.id} · {proceso.stage||'Sin etapa'}</p>
     <p>Responsable: {proceso.responsible||'Sin asignar'}</p>
     <p>RFI: {proceso.rfi_id||'Sin ID'} · Año: {proceso.rfi_year||'Sin año'}<br/>Licitación: {proceso.tender_id||'Sin ID'} · Año: {proceso.tender_year||'Sin año'}</p>
+    {registros!==null&&<ResumenFinancieroLocal proceso={proceso} registros={registros}/>}
     <h3>Bitácora del proceso</h3><p>Los registros quedan solo en este navegador. Esta vista permite agregar hitos, acuerdos y aprendizajes; las demás acciones siguen en el sistema de referencia.</p>
     <details><summary>Agregar una nota de implementación</summary><form onSubmit={guardarNota}><label>Tipo <select name="type" required defaultValue=""><option value="">Seleccionar</option>{TIPOS_BITACORA.map(t=><option key={t}>{t}</option>)}</select></label><label>Fecha <input type="date" name="date"/></label><label>Detalle <textarea name="detail" required maxLength={1000}/></label><label>Referencia <input name="reference" maxLength={200}/></label><button disabled={guardando}>{guardando?'Guardando…':'Guardar nota local'}</button></form></details>
     {mensaje&&<p role="status">{mensaje}</p>}
