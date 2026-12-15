@@ -4,7 +4,7 @@ Estado al inicio de esta iteración. «Parcial» no acredita equivalencia visual
 
 | Capacidad | HTML de referencia | React y backend | Validación pendiente |
 |---|---|---|---|
-| Inicio y paneles | Pantalla y cálculos locales | Panel parcial desde API | Comparación visual, KPI y filtros |
+| Inicio y paneles | Pantalla y cálculos locales | Panel parcial desde API con filtros de servicio, años independientes, responsable y búsqueda | Comparación visual, KPI adicionales y pruebas de interfaz |
 | Cartera y servicio | Listado y filtros locales | Crear y consultar; búsqueda parcial | Filtros y conservación al volver |
 | Tablero por etapas | Vista agrupada | Agrupación en React desde la API y acceso al expediente | Comparación visual, filtros y prueba integral en navegador |
 | Expediente y secciones | Ficha 360° con pestañas | Módulos parciales en una ficha | Pestañas, secuencia y comparación visual |
