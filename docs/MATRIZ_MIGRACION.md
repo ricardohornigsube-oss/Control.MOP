@@ -1,6 +1,6 @@
 # Matriz inicial de equivalencia
 
-«Parcial» no acredita equivalencia visual ni funcional. El HTML de `vista_referencia` conserva la interfaz original con IndexedDB. React utiliza la API local en desarrollo; la vista pública React consulta, solo para lectura, los datos básicos de procesos de la misma base del navegador y del mismo origen. No migra ni copia registros y no conecta un backend compartido.
+«Parcial» no acredita equivalencia visual ni funcional. El HTML de `vista_referencia` conserva la interfaz original con IndexedDB. React utiliza la API local en desarrollo; la vista pública React consulta datos de procesos y bitácora de la misma base local y permite agregar notas limitadas de implementación. No migra ni sincroniza registros y no conecta un backend compartido.
 
 | Capacidad | HTML de referencia | React y backend | Validación pendiente |
 |---|---|---|---|
