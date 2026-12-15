@@ -1,0 +1,19 @@
+# Matriz inicial de equivalencia
+
+Estado al inicio de esta iteración. «Parcial» no acredita equivalencia visual ni funcional. El HTML de `vista_referencia` conserva la interfaz original con una base IndexedDB independiente; React utiliza la API local. La vista pública no conecta ambos.
+
+| Capacidad | HTML de referencia | React y backend | Validación pendiente |
+|---|---|---|---|
+| Inicio y paneles | Pantalla y cálculos locales | Panel parcial desde API | Comparación visual, KPI y filtros |
+| Cartera y servicio | Listado y filtros locales | Crear y consultar; búsqueda parcial | Filtros y conservación al volver |
+| Tablero por etapas | Vista agrupada | No migrado | Implementación y prueba de etapas |
+| Expediente y secciones | Ficha 360° con pestañas | Módulos parciales en una ficha | Pestañas, secuencia y comparación visual |
+| RFI y licitación | Registros y validaciones internas | Consultas, revisiones y ofertas parciales | Flujos completos y permisos por área |
+| Documentos | Referencias, no carga real en HTML | Carga de adjuntos de revisión parcial | Alcance documental y seguridad |
+| Contratos y pagos | Control local | Registro y consulta parciales por API | Edición, conciliación y separación por contrato |
+| Libro de implementación | Registros internos | Anotaciones internas por contrato | Flujo completo y validación visual |
+| Continuidad | Vista local y riesgo calculado | Cálculo parcial desde API | Renovaciones, alertas y pruebas cruzadas |
+| Reportes y respaldo | Exportación/importación local | Reportes parciales; respaldo en aplicación local | Restauración desde React y validación |
+| PostgreSQL y contenedores | No corresponde | SQLite; no conectados ni desplegados | Migración aislada, contenedores y operación |
+
+Esta matriz es una línea base por capacidad, no sustituye el inventario detallado de cada botón, filtro y cálculo solicitado. La aplicación no está aprobada para datos reales.
