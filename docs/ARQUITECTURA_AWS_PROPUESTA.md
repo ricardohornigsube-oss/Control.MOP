@@ -22,6 +22,10 @@ Destino cloud indicado por el usuario: AWS. Este documento es un diseño prelimi
 6. Probar permisos, copias y restauración, seguridad, accesibilidad, continuidad y aceptación de usuarios.
 7. Acordar un acta de aprobación antes de cualquier dato real o despliegue productivo.
 
+## Verificación preliminar de copias
+
+`aplicacion/herramientas/inspeccionar_migracion.py` abre dos archivos SQLite existentes en modo lectura y compara conteos, sumas financieras, integridad y número de referencias inválidas. La utilidad no transforma datos ni conecta PostgreSQL; no compara cada fila ni demuestra equivalencia o recuperación completa. Usar exclusivamente sobre copias autorizadas y conservar el resultado fuera del repositorio público, pues los agregados también pueden ser sensibles.
+
 No compartir claves secretas en el repositorio ni en mensajes. Solicitar acceso mediante el mecanismo institucional autorizado. La ausencia del CLI en el equipo no demuestra que no exista una cuenta AWS.
 
 ## Referencias técnicas
