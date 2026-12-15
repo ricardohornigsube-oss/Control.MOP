@@ -1,0 +1,49 @@
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from http.server import ThreadingHTTPServer
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+import server
+
+
+class IntegracionesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.original=server.DATABASE
+        server.DATABASE=Path(self.tmp.name)/'aislada.sqlite3'
+        server.initialise()
+        with server.connect() as db:
+            for nombre,rol in [('admin-qa','admin'),('lector-qa','lector')]:
+                db.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)',(nombre,server.password_hash('clave ficticia 123'),rol))
+        self.http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
+        self.thread=threading.Thread(target=self.http.serve_forever,daemon=True);self.thread.start()
+        self.url='http://127.0.0.1:'+str(self.http.server_port)
+
+    def tearDown(self):
+        self.http.shutdown();self.http.server_close();self.thread.join()
+        server.DATABASE=self.original
+        self.tmp.cleanup()
+
+    def request(self,path, data=None, cookie=None):
+        headers={}
+        if cookie: headers['Cookie']=cookie
+        if data is not None: headers.update({'Origin':'http://127.0.0.1:8765','Content-Type':'application/json'})
+        request=Request(self.url+path,data=None if data is None else json.dumps(data).encode(),headers=headers)
+        try:
+            with urlopen(request) as response: return response.status,json.loads(response.read()),response.headers
+        except HTTPError as error:
+            with error: return error.code,json.loads(error.read()),error.headers
+
+    def test_catalogo_solo_admin_y_cerrado(self):
+        self.assertEqual(self.request('/api/integraciones/capacidades')[0],401)
+        _,_,headers=self.request('/api/login',{'username':'lector-qa','password':'clave ficticia 123'})
+        self.assertEqual(self.request('/api/integraciones/capacidades',cookie=headers['Set-Cookie'].split(';')[0])[0],403)
+        _,_,headers=self.request('/api/login',{'username':'admin-qa','password':'clave ficticia 123'})
+        status,data,_=self.request('/api/integraciones/capacidades',cookie=headers['Set-Cookie'].split(';')[0])
+        self.assertEqual(status,200)
+        self.assertFalse(data['acceso_externo'])
+        self.assertTrue(all(c['estado']=='pendiente' for c in data['capacidades']))
+        self.assertEqual(self.request('/api/integraciones/ejecutar',{},headers['Set-Cookie'].split(';')[0])[0],404)

@@ -19,6 +19,7 @@ from dominio.revisiones import pending_local_reviews
 from dominio.finanzas import resumen_movimientos
 from dominio.cartera import filtrar_procesos, contar_etapas
 from dominio.credenciales import password_hash, verify
+from dominio.integraciones import capacidades
 from dominio.libro_implementacion import validar_anotacion
 
 ROOT = Path(__file__).resolve().parent
@@ -127,6 +128,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers();self.wfile.write(content);return
             if self.path == '/api/me':
                 return self.respond(200, dict(user))
+            if self.path == '/api/integraciones/capacidades':
+                if user['role'] != 'admin':
+                    return self.respond(403, {'error':'Solo administración puede consultar integraciones'})
+                return self.respond(200, capacidades())
             if self.path == '/api/backup':
                 if user['role'] != 'admin':
                     return self.respond(403, {'error':'Solo administración puede descargar respaldos'})
