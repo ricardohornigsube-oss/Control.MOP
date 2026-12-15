@@ -4,7 +4,8 @@ Proyecto de desarrollo local para control de cartera. **No está homologado para
 
 - `aplicacion/`: servidor y base SQL local de desarrollo.
 - `frontend_modular/`: frontend React modular parcial.
-- La vista de GitHub Pages, si se habilita, es pública, de solo lectura, sin conexión al backend y sin datos. No demuestra las funciones completas.
+- GitHub Pages muestra la interfaz de referencia del HTML, sin ejemplos precargados. Es pública y funciona solo en el navegador de cada visitante; no se conecta al backend ni comparte datos. No ingresar información real.
+- La vista React sigue siendo parcial y está separada de la referencia. Consulte `docs/ALCANCE_VISTA_REFERENCIA.md` para las diferencias y limitaciones.
 
 Nunca subir bases SQLite, respaldos, credenciales, documentos, datos de usuarios ni información institucional. La base local se conserva solo en el equipo.
 
