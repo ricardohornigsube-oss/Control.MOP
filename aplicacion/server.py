@@ -1,6 +1,5 @@
 """Servidor local de desarrollo. No habilitar en redes ni con datos reales."""
 import hashlib
-import hmac
 import json
 import os
 import secrets
@@ -19,6 +18,7 @@ from dominio.continuidad import continuity
 from dominio.revisiones import pending_local_reviews
 from dominio.finanzas import resumen_movimientos
 from dominio.cartera import filtrar_procesos, contar_etapas
+from dominio.credenciales import password_hash, verify
 from dominio.libro_implementacion import validar_anotacion
 
 ROOT = Path(__file__).resolve().parent
@@ -45,18 +45,6 @@ def connect():
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     return db
-
-def password_hash(password, salt=None):
-    salt = salt or secrets.token_hex(16)
-    derived = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), 310000).hex()
-    return salt + '$' + derived
-
-def verify(password, encoded):
-    try:
-        salt, _ = encoded.split('$', 1)
-        return hmac.compare_digest(password_hash(password, salt), encoded)
-    except (ValueError, TypeError):
-        return False
 
 def initialise():
     with connect() as db:
