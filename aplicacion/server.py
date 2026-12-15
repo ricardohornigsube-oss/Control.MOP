@@ -18,6 +18,7 @@ from pathlib import Path
 from dominio.continuidad import continuity
 from dominio.revisiones import pending_local_reviews
 from dominio.finanzas import resumen_movimientos
+from dominio.libro_implementacion import validar_anotacion
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -606,16 +607,7 @@ class Handler(BaseHTTPRequestHandler):
                 if user['role'] not in ('admin','editor'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
-                    cid=int(data['contract_id'])
-                    kind=str(data.get('entry_type','')).strip()
-                    subject=str(data.get('subject','')).strip()
-                    details=str(data.get('details','')).strip()
-                    responsible=str(data.get('responsible','')).strip()
-                    due=str(data.get('due_date','')).strip()
-                    evidence=str(data.get('evidence_ref','')).strip()
-                    if kind not in ('hito','acuerdo','incidencia','entregable','cambio','aprendizaje') or not subject or not details or len(subject)>200 or len(details)>4000 or len(responsible)>200 or len(evidence)>500:
-                        raise ValueError()
-                    if due: date.fromisoformat(due)
+                    cid,kind,subject,details,responsible,due,evidence=validar_anotacion(data)
                     contract=db.execute('SELECT process_id FROM contracts WHERE id=?',(cid,)).fetchone()
                     if not contract: raise ValueError()
                     cursor=db.execute('INSERT INTO contract_journal(contract_id,entry_type,subject,details,responsible,due_date,evidence_ref,created_by) VALUES(?,?,?,?,?,?,?,?)',(cid,kind,subject,details,responsible,due,evidence,user['id']))
