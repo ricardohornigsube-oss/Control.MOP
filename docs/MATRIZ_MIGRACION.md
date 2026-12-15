@@ -6,7 +6,7 @@ Estado al inicio de esta iteración. «Parcial» no acredita equivalencia visual
 |---|---|---|---|
 | Inicio y paneles | Pantalla y cálculos locales | Panel parcial desde API | Comparación visual, KPI y filtros |
 | Cartera y servicio | Listado y filtros locales | Crear y consultar; búsqueda parcial | Filtros y conservación al volver |
-| Tablero por etapas | Vista agrupada | No migrado | Implementación y prueba de etapas |
+| Tablero por etapas | Vista agrupada | Agrupación en React desde la API y acceso al expediente | Comparación visual, filtros y prueba integral en navegador |
 | Expediente y secciones | Ficha 360° con pestañas | Módulos parciales en una ficha | Pestañas, secuencia y comparación visual |
 | RFI y licitación | Registros y validaciones internas | Consultas, revisiones y ofertas parciales | Flujos completos y permisos por área |
 | Documentos | Referencias, no carga real en HTML | Carga de adjuntos de revisión parcial | Alcance documental y seguridad |
