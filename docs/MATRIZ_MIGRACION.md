@@ -8,7 +8,7 @@ Estado al inicio de esta iteración. «Parcial» no acredita equivalencia visual
 | Cartera y servicio | Listado y filtros locales | Crear y consultar; filtros de servicio, etapa, responsable, búsqueda y años independientes | Filtros adicionales del HTML, integración y validación visual |
 | Tablero por etapas | Vista agrupada | Agrupación en React desde la API y acceso al expediente | Comparación visual, filtros y prueba integral en navegador |
 | Expediente y secciones | Ficha 360° con pestañas | Módulos parciales en una ficha; consulta y registro de actividades por etapa | Pestañas, secuencia, prueba visual e integración del formulario |
-| RFI y licitación | Registros y validaciones internas | Consultas, revisiones y ofertas parciales | Flujos completos y permisos por área |
+| RFI y licitación | Registros y validaciones internas | Consultas, revisiones, ofertas y edición de identificadores y años mediante API local | Flujos completos, permisos por área y prueba visual del formulario |
 | Documentos | Referencias, no carga real en HTML | Carga de adjuntos de revisión parcial | Alcance documental y seguridad |
 | Contratos y pagos | Control local | Registro y consulta parciales por API | Edición, conciliación y separación por contrato |
 | Libro de implementación | Registros internos | Anotaciones internas por contrato | Flujo completo y validación visual |
