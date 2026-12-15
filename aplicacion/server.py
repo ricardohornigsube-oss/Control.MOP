@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dominio.continuidad import continuity
 from dominio.revisiones import pending_local_reviews
+from dominio.finanzas import resumen_movimientos
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -182,8 +183,8 @@ class Handler(BaseHTTPRequestHandler):
                 changes=db.execute(f"SELECT COALESCE(SUM(cc.amount),0) FROM contract_changes cc JOIN contracts c ON c.id=cc.contract_id JOIN processes p ON p.id=c.process_id WHERE cc.status='aprobada' AND length(trim(p.tender_id))>0 AND p.id IN ({marks})",args).fetchone()[0]
                 planned=db.execute(f'SELECT COALESCE(SUM(i.planned_amount),0) FROM installments i JOIN contracts c ON c.id=i.contract_id JOIN processes p ON p.id=c.process_id WHERE length(trim(p.tender_id))>0 AND p.id IN ({marks})',args).fetchone()[0]
                 sums={r['type']:r['total'] for r in db.execute(f'SELECT m.type,SUM(m.amount) AS total FROM financial_movements m JOIN installments i ON i.id=m.installment_id JOIN contracts c ON c.id=i.contract_id JOIN processes p ON p.id=c.process_id WHERE length(trim(p.tender_id))>0 AND p.id IN ({marks}) GROUP BY m.type',args)}
-                net_invoiced=sums.get('factura',0)-sums.get('nota_credito',0)
-                net_paid=sums.get('pago',0)-sums.get('reverso',0)
+                resumen=resumen_movimientos(sums)
+                net_invoiced=resumen['facturado_neto'];net_paid=resumen['pagado_neto']
                 return self.respond(200, {'processes':len(processes),'stages':stages,'contracts':len(contracts),'continuity':continuity_counts,'initial_amount':initial,'current_amount':initial+changes,'planned':planned,'net_invoiced':net_invoiced,'net_paid':net_paid,'invoice_balance':net_invoiced-net_paid,'currency':'CLP','scope':'cartera filtrada' if any((service,rfi_year,tender_year,responsible,search)) else 'toda la cartera','definitions_version':1})
             if self.path == '/api/financial-dashboard' or self.path.startswith('/api/financial-dashboard?'):
                 from urllib.parse import parse_qs, urlsplit
@@ -200,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                     change=db.execute("SELECT COALESCE(SUM(amount),0) FROM contract_changes WHERE contract_id=? AND status='aprobada'",(c['id'],)).fetchone()[0]
                     plan=db.execute('SELECT COALESCE(SUM(planned_amount),0) FROM installments WHERE contract_id=?',(c['id'],)).fetchone()[0]
                     sums={r['type']:r['total'] for r in db.execute('SELECT m.type,SUM(m.amount) total FROM financial_movements m JOIN installments i ON i.id=m.installment_id WHERE i.contract_id=? GROUP BY m.type',(c['id'],))}
-                    invoiced=sums.get('factura',0)-sums.get('nota_credito',0); paid=sums.get('pago',0)-sums.get('reverso',0)
+                    resumen=resumen_movimientos(sums);invoiced=resumen['facturado_neto'];paid=resumen['pagado_neto']
                     successor=db.execute('SELECT id FROM processes WHERE predecessor_id=? ORDER BY id LIMIT 1',(c['process_id'],)).fetchone()
                     items.append({'contract_id':c['id'],'reference':c['reference'],'provider':c['provider'],'process_id':c['process_id'],'process_name':c['process_name'],'tender_id':c['tender_id'],'service_name':c['service_name'],'initial':c['initial_amount'],'current':c['initial_amount']+change,'planned':plan,'invoiced':invoiced,'paid':paid,'balance':invoiced-paid,'continuity':continuity(c,successor['id'] if successor else None)})
                 totals={key:sum(x[key] for x in items) for key in ('initial','current','planned','invoiced','paid','balance')}
@@ -287,9 +288,9 @@ class Handler(BaseHTTPRequestHandler):
                         installment=dict(q)
                         installment['movements']=[dict(x) for x in db.execute('SELECT id,type,amount,reference,source_id FROM financial_movements WHERE installment_id=? ORDER BY id',(q['id'],))]
                         m=installment['movements']
-                        installment['net_invoiced']=sum(x['amount'] for x in m if x['type']=='factura')-sum(x['amount'] for x in m if x['type']=='nota_credito')
-                        installment['net_paid']=sum(x['amount'] for x in m if x['type']=='pago')-sum(x['amount'] for x in m if x['type']=='reverso')
-                        installment['balance']=installment['net_invoiced']-installment['net_paid']
+                        sums={kind:sum(x['amount'] for x in m if x['type']==kind) for kind in ('factura','nota_credito','pago','reverso')}
+                        resumen=resumen_movimientos(sums)
+                        installment['net_invoiced']=resumen['facturado_neto'];installment['net_paid']=resumen['pagado_neto'];installment['balance']=resumen['saldo_facturado']
                         item['installments'].append(installment)
                     contracts.append(item)
                 return self.respond(200, {'contracts':contracts})
