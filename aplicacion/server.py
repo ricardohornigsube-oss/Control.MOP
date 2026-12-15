@@ -18,6 +18,7 @@ from pathlib import Path
 from dominio.continuidad import continuity
 from dominio.revisiones import pending_local_reviews
 from dominio.finanzas import resumen_movimientos
+from dominio.cartera import filtrar_procesos, contar_etapas
 from dominio.libro_implementacion import validar_anotacion
 
 ROOT = Path(__file__).resolve().parent
@@ -164,16 +165,13 @@ class Handler(BaseHTTPRequestHandler):
                 from urllib.parse import parse_qs,urlsplit
                 params=parse_qs(urlsplit(self.path).query); value=lambda key:params.get(key,[''])[0].strip()
                 service=value('service');rfi_year=value('rfi_year');tender_year=value('tender_year');responsible=value('responsible');search=value('search').casefold()
-                if any(v and not v.isdigit() for v in (service,rfi_year,tender_year)):
-                    return self.respond(400, {'error':'Filtro numérico inválido'})
                 candidates=db.execute('SELECT p.*,s.name AS service FROM processes p JOIN services s ON s.id=p.service_id').fetchall()
-                processes=[p for p in candidates if (not service or str(p['service_id'])==service) and (not rfi_year or str(p['rfi_year'])==rfi_year) and (not tender_year or str(p['tender_year'])==tender_year) and (not responsible or p['responsible']==responsible) and (not search or any(search in str(p[k] or '').casefold() for k in ('id','name','service','responsible','rfi_id','tender_id')))]
+                try:
+                    processes=filtrar_procesos(candidates,{'service':service,'rfi_year':rfi_year,'tender_year':tender_year,'responsible':responsible,'search':search})
+                except ValueError:
+                    return self.respond(400, {'error':'Filtro numérico inválido'})
                 process_ids=[p['id'] for p in processes];marks=','.join('?' for _ in process_ids) or '?';args=process_ids or ['']
-                stages={'rfi':0,'licitacion':0,'contrato':0,'otras':0}
-                for process in processes:
-                    stage=process['stage'].casefold()
-                    key='rfi' if 'rfi' in stage else 'licitacion' if ('licitaci' in stage or 'bases' in stage) else 'contrato' if ('contrato' in stage or 'operaci' in stage or 'implementaci' in stage) else 'otras'
-                    stages[key]+=1
+                stages=contar_etapas(processes)
                 contracts=db.execute(f"SELECT c.* FROM contracts c JOIN processes p ON p.id=c.process_id WHERE length(trim(p.tender_id))>0 AND p.id IN ({marks})",args).fetchall()
                 initial=sum(c['initial_amount'] for c in contracts)
                 continuity_counts={'iniciar_sucesor':0,'vencido_sin_sucesor':0,'vencido_con_sucesor':0,'sin_fecha':0,'sucesor_registrado':0}
