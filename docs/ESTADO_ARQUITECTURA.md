@@ -1,6 +1,6 @@
 # Estado de arquitectura y equivalencia
 
-La aplicación es de desarrollo local; no está autorizada para datos reales ni producción institucional. La página principal de GitHub Pages es pública y guarda datos en el navegador de cada usuario; no está conectada al backend ni comparte información. La vista React pública es parcial y de solo lectura.
+La aplicación es de desarrollo local; no está autorizada para datos reales ni producción institucional. La página principal de GitHub Pages es pública y guarda datos en el navegador de cada usuario; no está conectada al backend ni comparte información. La vista React pública es parcial y consulta en modo de solo lectura la cartera básica guardada por la página principal en el mismo navegador; no importa, modifica ni sincroniza los registros.
 
 | Componente | Estado | Validación y pendientes |
 |---|---|---|

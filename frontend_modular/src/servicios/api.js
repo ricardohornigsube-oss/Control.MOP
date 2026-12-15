@@ -1,6 +1,9 @@
+import {leerCarteraReferencia} from './carteraReferencia.js';
+
 export async function consultar(ruta) {
   if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') {
     const path=ruta.split('?')[0];
+    if(path==='/api/processes'||path==='/api/services')return leerCarteraReferencia();
     const vacios={
       '/api/me':{role:'lector'},'/api/processes':{processes:[]},'/api/services':{services:[]},
       '/api/dashboard':{processes:0,stages:{rfi:0,licitacion:0,contrato:0,otras:0},contracts:0,continuity:{iniciar_sucesor:0}},
