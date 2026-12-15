@@ -1,6 +1,6 @@
 # Estado de arquitectura y equivalencia
 
-La aplicación es de desarrollo local; no está autorizada para datos reales ni producción institucional. GitHub Pages es una vista pública parcial, sin conexión y sin datos.
+La aplicación es de desarrollo local; no está autorizada para datos reales ni producción institucional. La página principal de GitHub Pages es pública y guarda datos en el navegador de cada usuario; no está conectada al backend ni comparte información. La vista React pública es parcial y de solo lectura.
 
 | Componente | Estado | Validación y pendientes |
 |---|---|---|
@@ -12,6 +12,8 @@ La aplicación es de desarrollo local; no está autorizada para datos reales ni 
 | Base de datos | SQLite local | La aplicación no utiliza PostgreSQL; no hay migración validada |
 | Respaldo | Copia local descargable por administración | Prueba de restauración aislada existente; falta operación institucional |
 | Repositorio público | Código sin base ni documentos locales | Excluir siempre datos reales, respaldos, secretos y adjuntos |
-| GitHub Pages | Vista parcial de solo lectura | No conectada al backend; publicación automática pendiente de permisos |
+| GitHub Pages | HTML principal con almacenamiento local; vista React parcial de solo lectura | Ninguna conectada al backend; publicación automática pendiente de permisos |
+
+El servidor local incluye un límite básico de 30 intentos de acceso por origen en 60 segundos, mantenido en memoria. No se comparte entre instancias, no sobrevive reinicios y no sustituye controles, identidad, MFA ni monitoreo de un entorno productivo.
 
 Las pruebas automáticas no sustituyen pruebas de navegador, seguridad, concurrencia ni aceptación del MOP. No usar datos reales hasta resolver identidad, acceso, seguridad, respaldo, alojamiento y aprobación institucional.

@@ -20,6 +20,7 @@ from dominio.finanzas import resumen_movimientos
 from dominio.cartera import filtrar_procesos, contar_etapas
 from dominio.credenciales import password_hash, verify
 from dominio.integraciones import capacidades
+from dominio.limite_acceso import LimiteAcceso
 from dominio.libro_implementacion import validar_anotacion
 
 ROOT = Path(__file__).resolve().parent
@@ -33,6 +34,7 @@ PROCESS_STAGES = ('Idea / necesidad','Redacción RFI','Validación interna RFI',
                   'Consultas y aclaraciones licitación','Recepción y apertura de ofertas',
                   'Evaluación por comisión','Formalización / contrato',
                   'Implementación','Operación','Continuidad','Cierre')
+LIMITE_LOGIN = LimiteAcceso()
 
 class ClosingConnection(sqlite3.Connection):
     def __exit__(self, exc_type, exc_value, traceback):
@@ -298,6 +300,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400, {'error':'Solicitud inválida'})
         with connect() as db:
             if self.path == '/api/login':
+                if not LIMITE_LOGIN.permitir(self.client_address[0]):
+                    return self.respond(429, {'error':'Demasiados intentos. Espere un minuto antes de volver a intentar.'})
                 user = db.execute('SELECT * FROM users WHERE username=? AND active=1', (str(data.get('username','')),)).fetchone()
                 if not user or not verify(str(data.get('password','')), user['password_hash']):
                     return self.respond(401, {'error':'Credenciales inválidas'})
