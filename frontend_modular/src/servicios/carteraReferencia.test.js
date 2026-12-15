@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {leerCarteraReferencia,mapearCartera,NOMBRE_BASE_REFERENCIA} from './carteraReferencia.js';
+import {leerCarteraReferencia,leerRegistrosReferencia,mapearCartera,NOMBRE_BASE_REFERENCIA} from './carteraReferencia.js';
 
 test('agrupa servicios y conserva los identificadores y años independientes',()=>{
   const datos=[{id:'1',name:'Fibra',serviceKey:'Internet',rfiId:'RFI-1',mp:'LIC-2',year:2025,tenderYear:2026},{id:'2',name:'Licencias',serviceKey:'Software',rfiId:'RFI-3'}];
@@ -41,4 +41,14 @@ test('si no existe la base anterior cancela su creación',async()=>{
 test('informa el error de apertura sin modificar información',async()=>{
   const factory={open(){const solicitud={};queueMicrotask(()=>solicitud.onerror());return solicitud}};
   await assert.rejects(leerCarteraReferencia(factory),/No se pudo abrir/);
+});
+
+test('bitácora utiliza el índice del proceso seleccionado y solo lectura',async()=>{
+  let cerrada=false;
+  const factory={open(){const request={};queueMicrotask(()=>{request.result={close(){cerrada=true},transaction(almacen,modo){
+    assert.equal(almacen,'records');assert.equal(modo,'readonly');
+    const tx={objectStore(){return {index(nombre){assert.equal(nombre,'processId');return {getAll(id){assert.equal(id,'PROCESO-A');const lectura={};queueMicrotask(()=>{lectura.result=[{id:'r1',processId:id,type:'Pago'}];lectura.onsuccess();queueMicrotask(()=>tx.oncomplete())});return lectura}}}}}};return tx;
+  }};request.onsuccess()});return request}};
+  const registros=await leerRegistrosReferencia('PROCESO-A',factory);
+  assert.deepEqual(registros,[{id:'r1',processId:'PROCESO-A',type:'Pago'}]);assert.equal(cerrada,true);
 });

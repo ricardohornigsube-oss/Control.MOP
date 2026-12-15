@@ -37,3 +37,28 @@ export function leerCarteraReferencia(factory=globalThis.indexedDB){
     };
   });
 }
+
+// Consulta exclusivamente registros del expediente seleccionado, sin crear ni modificar datos.
+export function leerRegistrosReferencia(procesoId,factory=globalThis.indexedDB){
+  if(!factory)return Promise.reject(new Error('El navegador no permite consultar el almacenamiento local.'));
+  return new Promise((resolve,reject)=>{
+    const solicitud=factory.open(NOMBRE_BASE_REFERENCIA);
+    let creada=false,bloqueada=false;
+    solicitud.onupgradeneeded=()=>{creada=true;solicitud.transaction.abort()};
+    solicitud.onerror=()=>creada?resolve([]):reject(new Error('No se pudo abrir la bitácora local.'));
+    solicitud.onblocked=()=>{bloqueada=true;reject(new Error('Cierra otras pestañas del sistema e inténtalo nuevamente.'))};
+    solicitud.onsuccess=()=>{
+      const db=solicitud.result;
+      if(bloqueada){db.close();return}
+      try{
+        const tx=db.transaction('records','readonly');
+        const lectura=tx.objectStore('records').index('processId').getAll(procesoId);
+        let registros=[];
+        lectura.onsuccess=()=>{registros=lectura.result};
+        tx.oncomplete=()=>{db.close();resolve(registros)};
+        tx.onabort=()=>{db.close();reject(new Error('No se pudo consultar la bitácora local.'))};
+        tx.onerror=()=>{};
+      }catch(error){db.close();reject(new Error('La bitácora local tiene un formato no compatible.'))}
+    };
+  });
+}
