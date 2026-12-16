@@ -140,6 +140,19 @@ processForm=function(p={}){
     const error=validarServicioSucesor(datos,processes);
     if(error){e.preventDefault();e.stopImmediatePropagation();$('#formerror').textContent=error;$('#formerror').focus()}
   },true);
+  if(!p.id){
+    const zona=document.createElement('label');zona.className='field full';zona.textContent='Archivo de la iniciativa (opcional; PDF o Word, máximo 500 KB)';
+    const adjunto=document.createElement('input');adjunto.type='file';adjunto.accept='.pdf,.doc,.docx';zona.append(adjunto);formulario.querySelector('.formgrid').append(zona);
+    let preparado=false;
+    formulario.addEventListener('submit',e=>{
+      const archivo=adjunto.files[0];if(!archivo||preparado)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!/\.(pdf|doc|docx)$/i.test(archivo.name)||!archivo.size||archivo.size>500*1024){$('#formerror').textContent='Seleccione un PDF o Word de hasta 500 KB.';$('#formerror').focus();return}
+      const lector=new FileReader();lector.onerror=()=>{$('#formerror').textContent='No se pudo leer el archivo.'};lector.onload=()=>{
+        const campo=document.createElement('input');campo.type='hidden';campo.name='initiativeAttachment';campo.value=JSON.stringify({name:archivo.name,content:lector.result,version:'1.0'});formulario.append(campo);preparado=true;formulario.requestSubmit();
+      };lector.readAsDataURL(archivo);
+    },true);
+  }
 };
 (async()=>{try{db=await openDb();await refresh();render()}catch(e){$('#app').innerHTML='<p class="error">No fue posible abrir la base local IndexedDB. Revise los permisos del navegador.</p>';console.error(e)}})();
 </script><script src="qa-aditivo.js" defer></script><script src="documentos-locales.js" defer></script></body></html>
