@@ -8,10 +8,11 @@ import Ofertas from './Ofertas.jsx';
 import Actividades from './Actividades.jsx';
 import Identificadores from './Identificadores.jsx';
 import EtapaProceso from './EtapaProceso.jsx';
+import ServicioRenovaciones from './ServicioRenovaciones.jsx';
 
-const secciones=['Resumen','Actividades','RFI','Licitación','Contratos y pagos'];
+const secciones=['Resumen','Servicio y renovaciones','Actividades','RFI','Licitación','Contratos y pagos'];
 
-export default function Expediente({proceso,volver}) {
+export default function Expediente({proceso,volver,abrir}) {
   const [datos,setDatos]=useState(null),[error,setError]=useState('');
   const [actual,setActual]=useState(proceso),[rol,setRol]=useState('lector'),[mensaje,setMensaje]=useState('');
   const [seccion,setSeccion]=useState('Resumen');
@@ -34,6 +35,7 @@ export default function Expediente({proceso,volver}) {
         {rol!=='lector'&&<details><summary>Editar datos del proceso</summary><form onSubmit={editar}><label>Nombre <input name="name" defaultValue={actual.name} maxLength={200} required/></label><label>Responsable <input name="responsible" defaultValue={actual.responsible} maxLength={200}/></label><button>Guardar cambios</button></form></details>}
       </>}
       {seccion==='Actividades'&&<Actividades proceso={actual} rol={rol} registros={datos.registros} actualizar={actualizarRegistros}/>}
+      {seccion==='Servicio y renovaciones'&&<ServicioRenovaciones proceso={actual} abrir={abrir}/>}
       {seccion==='RFI'&&<><Consultas proceso={actual} rol={rol} categoriaFija="rfi"/><Revisiones proceso={actual} rol={rol} categoriaFija="rfi"/></>}
       {seccion==='Licitación'&&<><Consultas proceso={actual} rol={rol} categoriaFija="licitacion"/><Revisiones proceso={actual} rol={rol} categoriaFija="licitacion"/><Ofertas proceso={actual} rol={rol}/></>}
       {seccion==='Contratos y pagos'&&<Contratos proceso={actual} rol={rol}/>}

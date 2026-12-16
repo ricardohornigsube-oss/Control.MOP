@@ -15,6 +15,7 @@
 | Movimientos de una cuota | Historial local de referencia | React: listado de factura, nota de crédito, pago y reverso con referencia de origen. API SQLite: registro por cuota, validación de origen, límites y saldos | Prueba API: pago, reverso, nuevo pago y rechazo de exceso; compilación React. Falta prueba visual y conciliación institucional |
 | Libro de implementación | Registros internos | Anotaciones internas por contrato | Flujo completo y validación visual |
 | Continuidad | Vista local y riesgo calculado | Cálculo parcial desde API | Renovaciones, alertas y pruebas cruzadas |
+| Servicio y renovaciones | Procesos asociados al servicio | React agrupa por ID de servicio, muestra IDs y años separados y permite abrir otro expediente | Chrome con API SQLite aislada: dos procesos relacionados y un servicio diferente; no mezcla procesos. La existencia de un sucesor no acredita continuidad efectiva |
 | Reportes y respaldo | Exportación/importación local | Reportes parciales; respaldo en aplicación local | Restauración desde React y validación |
 | PostgreSQL y contenedores | No corresponde | SQLite; no conectados ni desplegados | Migración aislada, contenedores y operación |
 
