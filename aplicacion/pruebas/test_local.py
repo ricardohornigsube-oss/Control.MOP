@@ -149,6 +149,45 @@ class TestLocal(unittest.TestCase):
         self.assertEqual(self.request('POST','/api/logout',{},cookie)[0],200)
         self.assertEqual(self.request('GET','/api/processes',cookie=cookie)[0],401)
 
+    def test_nuevo_pago_tras_reverso_y_limites(self):
+        _,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        _,servicio,_=self.request('POST','/api/services',{'name':'Servicio pago reversado ficticio'},cookie)
+        proceso={'id':'QA-PAGO-REV','name':'Reverso ficticio','service_id':servicio['id'],'stage':'Idea','rfi_id':'RFI-REV','tender_id':'LIC-REV'}
+        self.assertEqual(self.request('POST','/api/processes',proceso,cookie)[0],201)
+        contrato={'process_id':proceso['id'],'reference':'CT-REV','start_date':'2026-01-01','months':1,'initial_amount':100}
+        self.assertEqual(self.request('POST','/api/contracts',contrato,cookie)[0],201)
+        iid=self.request('GET','/api/contracts?process=QA-PAGO-REV',cookie=cookie)[1]['contracts'][0]['installments'][0]['id']
+        def movimiento(tipo,monto,ref,origen=None):
+            return self.request('POST','/api/financial-movements',{'installment_id':iid,'type':tipo,'amount':monto,'reference':ref,'source_id':origen},cookie)
+        _,factura,_=movimiento('factura',100,'F-REV')
+        _,pago,_=movimiento('pago',100,'P-REV',factura['id'])
+        self.assertEqual(movimiento('reverso',40,'REV-1',pago['id'])[0],201)
+        self.assertEqual(movimiento('pago',41,'P-EXCESO',factura['id'])[0],400)
+        self.assertEqual(movimiento('pago',40,'P-NUEVO',factura['id'])[0],201)
+        self.assertEqual(movimiento('reverso',61,'REV-EXCESO',pago['id'])[0],400)
+        cuota=self.request('GET','/api/contracts?process=QA-PAGO-REV',cookie=cookie)[1]['contracts'][0]['installments'][0]
+        self.assertEqual((cuota['net_invoiced'],cuota['net_paid'],cuota['balance']),(100,100,0))
+        self.assertEqual(len(cuota['movements']),4)
+
+    def test_reducciones_concurrentes_no_dejan_monto_negativo(self):
+        from concurrent.futures import ThreadPoolExecutor
+        _,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        _,servicio,_=self.request('POST','/api/services',{'name':'Servicio concurrencia ficticio'},cookie)
+        proceso={'id':'QA-CONC','name':'Concurrencia ficticia','service_id':servicio['id'],'stage':'Idea','rfi_id':'RFI-CONC','tender_id':'LIC-CONC'}
+        self.assertEqual(self.request('POST','/api/processes',proceso,cookie)[0],201)
+        _,contrato,_=self.request('POST','/api/contracts',{'process_id':'QA-CONC','reference':'CT-CONC','start_date':'2026-01-01','months':1,'initial_amount':100},cookie)
+        barrera=threading.Barrier(2)
+        def reducir(numero):
+            barrera.wait()
+            return self.request('POST','/api/contract-changes',{'contract_id':contrato['id'],'amount':-80,'description':f'Reducción ficticia {numero}','status':'aprobada'},cookie)[0]
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            resultados=list(executor.map(reducir,range(2)))
+        self.assertEqual(sorted(resultados),[201,400])
+        actual=self.request('GET','/api/contracts?process=QA-CONC',cookie=cookie)[1]['contracts'][0]
+        self.assertEqual(actual['current_amount'],20)
+
     def test_continuity_calendario(self):
         c={'recurring':1,'end_date':'2028-02-29','lead_months':12}
         self.assertEqual(server.continuity(c,None,date(2027,2,27))['status'],'fuera_ventana')
@@ -274,6 +313,8 @@ class TestLocal(unittest.TestCase):
         self.assertEqual(self.request('GET','/api/backup',cookie=editor)[0],403)
         _,_,headers=self.request('POST','/api/login',{'username':'admin-test','password':'clave-prueba-123'})
         admin=headers['Set-Cookie'].split(';')[0]
+        with server.connect() as original:
+            cantidad_original=original.execute('SELECT count(*) FROM processes').fetchone()[0]
         request=urllib.request.Request(self.base+'/api/backup',headers={'Cookie':admin})
         with urllib.request.urlopen(request) as response:
             content=response.read()
@@ -284,7 +325,7 @@ class TestLocal(unittest.TestCase):
         import sqlite3
         with closing(sqlite3.connect(restored)) as connection:
             self.assertEqual(connection.execute('PRAGMA integrity_check').fetchone()[0],'ok')
-            self.assertEqual(connection.execute('SELECT count(*) FROM processes').fetchone()[0],6)
+            self.assertEqual(connection.execute('SELECT count(*) FROM processes').fetchone()[0],cantidad_original)
 
     def test_zzzzzzz_ofertas_separadas(self):
         _,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})

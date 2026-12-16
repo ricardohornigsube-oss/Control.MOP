@@ -11,9 +11,12 @@
 | RFI y licitación | Registros y validaciones internas | Consultas, revisiones, ofertas y edición de identificadores y años mediante API local | Flujos completos, permisos por área y prueba visual del formulario |
 | Documentos | Referencias, no carga real en HTML | Carga de adjuntos de revisión parcial | Alcance documental y seguridad |
 | Contratos y pagos | Control local | Registro y consulta parciales por API | Edición, conciliación y separación por contrato |
+| Movimientos de una cuota | Historial local de referencia | React: listado de factura, nota de crédito, pago y reverso con referencia de origen. API SQLite: registro por cuota, validación de origen, límites y saldos | Prueba API: pago, reverso, nuevo pago y rechazo de exceso; compilación React. Falta prueba visual y conciliación institucional |
 | Libro de implementación | Registros internos | Anotaciones internas por contrato | Flujo completo y validación visual |
 | Continuidad | Vista local y riesgo calculado | Cálculo parcial desde API | Renovaciones, alertas y pruebas cruzadas |
 | Reportes y respaldo | Exportación/importación local | Reportes parciales; respaldo en aplicación local | Restauración desde React y validación |
 | PostgreSQL y contenedores | No corresponde | SQLite; no conectados ni desplegados | Migración aislada, contenedores y operación |
 
 Esta matriz es una línea base por capacidad, no sustituye el inventario detallado de cada botón, filtro y cálculo solicitado. La aplicación no está aprobada para datos reales.
+
+La corrección de pagos permite volver a pagar el monto previamente reversado, pero no exceder el saldo de la factura. Se trata de registros internos de prueba, no de transacciones bancarias. Las modificaciones contractuales se calculan bajo un bloqueo de escritura SQLite para evitar que dos reducciones concurrentes autoricen un monto negativo a partir del mismo saldo.

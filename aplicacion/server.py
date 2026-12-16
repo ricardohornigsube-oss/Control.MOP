@@ -580,6 +580,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     cid=int(data['contract_id']); value=int(data['amount']); description=str(data['description']).strip(); status=str(data['status'])
                     if not description or len(description)>2000 or status not in ('propuesta','aprobada') or abs(value)>10**15: raise ValueError()
+                    db.execute('BEGIN IMMEDIATE')
                     c=db.execute('SELECT * FROM contracts WHERE id=?',(cid,)).fetchone()
                     if not c: raise ValueError()
                     current=c['initial_amount']+db.execute("SELECT COALESCE(SUM(amount),0) FROM contract_changes WHERE contract_id=? AND status='aprobada'",(cid,)).fetchone()[0]
@@ -617,7 +618,9 @@ class Handler(BaseHTTPRequestHandler):
                         source=db.execute('SELECT * FROM financial_movements WHERE id=? AND installment_id=? AND type=?',(source_id,iid,expected)).fetchone()
                         if not source: raise ValueError()
                         linked=db.execute('SELECT COALESCE(SUM(amount),0) FROM financial_movements WHERE source_id=? AND type=?',(source_id,kind)).fetchone()[0]
-                        if linked+value>source['amount']: raise ValueError()
+                        # Un pago reversado permite registrar un nuevo pago; la
+                        # restricción bruta sigue siendo válida para créditos y reversos.
+                        if kind != 'pago' and linked+value>source['amount']: raise ValueError()
                     if kind in ('pago','nota_credito'):
                         # La suma de créditos y pagos netos no puede superar la
                         # factura de origen, aunque haya otras facturas en la cuota.
