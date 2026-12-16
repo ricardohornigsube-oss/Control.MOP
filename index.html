@@ -145,6 +145,8 @@ const processFormOriginal=processForm;
 processForm=function(p={}){
   processFormOriginal(p);
   const formulario=$('#processform');
+  const introduccion=document.querySelector('#dialogcontent h2 + p');
+  if(introduccion)introduccion.textContent=p.id?'Actualiza los datos del proceso. Los cambios son locales y no modifican Mercado Público.':'Registra primero la iniciativa. Puedes completar los datos de RFI, licitación y contrato a medida que avance el proceso.';
   agruparCamposFormulario(formulario,[
     ['RFI · completar cuando corresponda',['rfiId','year','rfiVisibility','rfiForum','rfiOfficialStatus','rfiOfficialRef']],
     ['Licitación · completar cuando corresponda',['mp','tenderYear','tenderOfficialStatus','tenderOfficialRef']],
@@ -157,7 +159,7 @@ processForm=function(p={}){
     if(error){e.preventDefault();e.stopImmediatePropagation();$('#formerror').textContent=error;$('#formerror').focus()}
   },true);
   if(!p.id){
-    const zona=document.createElement('label');zona.className='field full';zona.textContent='Archivo de la iniciativa (opcional; PDF o Word, máximo 500 KB)';
+    const zona=document.createElement('label');zona.className='field full';zona.textContent='Adjunto de la iniciativa (opcional; Word o PDF, hasta 500 KB; solo en este navegador)';
     const adjunto=document.createElement('input');adjunto.type='file';adjunto.accept='.pdf,.doc,.docx';zona.append(adjunto);formulario.querySelector('.formgrid').append(zona);
     let preparado=false;
     formulario.addEventListener('submit',e=>{
@@ -183,7 +185,7 @@ recordForm=function(r={}){
     ['Responsables y revisión',['provider','responsible','reviewRole','reviewArea','recordStatus','dueDate']],
     ['Evaluación y versión documental',['evaluationCriterion','recordedScore','documentType','documentVersion','currentVersion','reference']]
   ]);
-  zona.className='field full';zona.textContent='Adjunto del registro (opcional; Word o PDF de hasta 500 KB)';
+  zona.className='field full';zona.textContent='Adjunto del registro (opcional; Word o PDF, hasta 500 KB; solo en este navegador)';
   const archivo=document.createElement('input');archivo.type='file';archivo.accept='.pdf,.doc,.docx';zona.append(archivo);formulario.querySelector('.formgrid').append(zona);
   let preparado=false;
   formulario.addEventListener('submit',e=>{

@@ -57,7 +57,7 @@
   for(const registro of records.filter(r=>r.processId===proceso&&r.recordAttachment)){
    try{const adjunto=JSON.parse(registro.recordAttachment),contenido=String(adjunto.content||'').match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const fila=document.createElement('p'),a=texto('a',`Descargar ${registro.type} · ${adjunto.name||'Archivo'}`);a.href='data:application/octet-stream;base64,'+contenido[1];a.download=adjunto.name||'archivo';fila.append(a);panel.append(fila)}}catch{panel.append(texto('p','No fue posible leer un adjunto del registro.'))}
   }
-  if(!lista.length)panel.append(texto('p','Aún no hay archivos locales para este proceso.'));
+  if(!lista.length)panel.append(texto('p','Aún no hay versiones documentales cargadas desde esta sección. Los adjuntos de iniciativa y de registros se muestran por separado.'));
   for(const item of lista){const fila=document.createElement('div');fila.className='panel';fila.append(texto('strong',`${item.documentType} · versión ${item.documentVersion}`),texto('p',`${item.documentStage||'Sin etapa'} · ${item.date||'Sin fecha'} · ${item.fileName||'Archivo'}`),texto('p',item.detail||'Sin comentario'));const contenido=String(item.fileContent).match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const enlace=texto('a','Descargar archivo');enlace.href='data:application/octet-stream;base64,'+contenido[1];enlace.download=item.fileName||'archivo';fila.append(enlace)}else fila.append(texto('p','El archivo guardado no tiene un formato válido.'));
    const revisiones=records.filter(r=>r.processId===proceso&&r.documentRecordId===item.id);fila.append(texto('h5',`Revisiones declaradas (${revisiones.length})`));
    if(!revisiones.length)fila.append(texto('p','Sin revisiones registradas para esta versión.'));
