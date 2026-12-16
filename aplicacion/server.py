@@ -22,6 +22,7 @@ from dominio.credenciales import password_hash, verify
 from dominio.integraciones import capacidades
 from dominio.limite_acceso import LimiteAcceso
 from dominio.libro_implementacion import validar_anotacion
+from base_datos.conexion import conectar_sqlite
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -36,18 +37,8 @@ PROCESS_STAGES = ('Idea / necesidad','Redacción RFI','Validación interna RFI',
                   'Implementación','Operación','Continuidad','Cierre')
 LIMITE_LOGIN = LimiteAcceso()
 
-class ClosingConnection(sqlite3.Connection):
-    def __exit__(self, exc_type, exc_value, traceback):
-        try:
-            return super().__exit__(exc_type, exc_value, traceback)
-        finally:
-            self.close()
-
 def connect():
-    db = sqlite3.connect(DATABASE, timeout=10, factory=ClosingConnection)
-    db.row_factory = sqlite3.Row
-    db.execute('PRAGMA foreign_keys=ON')
-    return db
+    return conectar_sqlite(DATABASE)
 
 def initialise():
     with connect() as db:
