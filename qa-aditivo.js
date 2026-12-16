@@ -14,7 +14,10 @@
       if(r.amount!==undefined&&r.amount!==''&&(!Number.isSafeInteger(Number(r.amount))||Number(r.amount)<0))throw Error('Hay un monto inválido en la copia.');
       registros.set(normalizar(r.id),r);
     }
-    for(const p of copia.processes)if(p.successor&&(!procesos.has(normalizar(p.successor))||normalizar(p.successor)===normalizar(p.id)))throw Error('La relación de sucesor no corresponde a la copia.');
+    for(const p of copia.processes){
+      if(p.successor&&(!procesos.has(normalizar(p.successor))||normalizar(p.successor)===normalizar(p.id)))throw Error('La relación de sucesor no corresponde a la copia.');
+      const mensaje=validarServicioSucesor(p,copia.processes);if(mensaje)throw Error(mensaje);
+    }
     for(const r of copia.records){
       if(r.installmentId){const cuota=registros.get(normalizar(r.installmentId));if(!cuota||cuota.type!=='Cuota planificada'||normalizar(cuota.processId)!==normalizar(r.processId))throw Error('Una cuota vinculada no corresponde al proceso de la copia.');}
       if(r.sourceId){const origen=registros.get(normalizar(r.sourceId));if(!origen||normalizar(origen.processId)!==normalizar(r.processId)||normalizar(origen.installmentId)!==normalizar(r.installmentId)||!((r.type==='Reverso'&&origen.type==='Pago')||(['Pago','Nota de crédito'].includes(r.type)&&origen.type==='Factura')))throw Error('Un movimiento no coincide con su documento de origen.');}
