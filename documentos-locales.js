@@ -1,0 +1,48 @@
+/* Archivos ficticios locales: guardados dentro del registro, incluidos en JSON. */
+(()=>{
+ const MAX=500*1024;
+ const etapas=['Iniciativa','RFI','Licitación','Contrato','Implementación','Cierre'];
+ function texto(tag,value){const e=document.createElement(tag);e.textContent=value;return e}
+ function campo(form,label,control){const e=document.createElement('label');e.className='field';e.append(document.createTextNode(label),control);form.append(e);return control}
+ function input(type,name){const e=document.createElement('input');e.type=type;e.name=name;e.required=true;return e}
+ function datosArchivo(archivo){return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('No se pudo leer el archivo.'));reader.readAsDataURL(archivo)})}
+ async function guardar(e,proceso,panel){
+  e.preventDefault();const form=e.currentTarget,estado=panel.querySelector('[role=status]'),button=form.querySelector('button');
+  const archivo=form.elements.archivo.files[0],nombre=form.elements.nombre.value.trim(),version=form.elements.version.value.trim(),etapa=form.elements.etapa.value,comentario=form.elements.comentario.value.trim();
+  if(!archivo||!archivo.size||archivo.size>MAX||!nombre||!version||!etapas.includes(etapa)){estado.textContent='Completa los campos; el archivo debe pesar entre 1 byte y 500 KB.';return}
+  button.disabled=true;estado.textContent='Guardando…';
+  try{
+   const contenido=await datosArchivo(archivo),id=crypto.randomUUID();
+   await new Promise((resolve,reject)=>{
+    const t=db.transaction(['processes','records'],'readwrite'),ps=t.objectStore('processes'),rs=t.objectStore('records');
+    const procesoActual=ps.get(proceso),existentes=rs.index('processId').getAll(proceso);let mensaje='';
+    existentes.onsuccess=()=>{
+     if(!procesoActual.result){mensaje='El proceso ya no existe.';t.abort();return}
+     if(existentes.result.some(r=>r.type==='Versión documental'&&String(r.documentType||'').toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')&&String(r.documentVersion||'').toLocaleLowerCase('es')===version.toLocaleLowerCase('es'))){mensaje='Ya existe esa versión para este documento.';t.abort();return}
+     rs.add({id,processId:proceso,type:'Versión documental',detail:comentario||'Archivo de prueba cargado',date:new Date().toISOString().slice(0,10),amount:0,documentType:nombre,documentVersion:version,documentStage:etapa,fileName:archivo.name,fileContent:contenido,reference:'Archivo local incluido en respaldo JSON'});
+    };
+    t.oncomplete=resolve;t.onabort=()=>reject(Error(mensaje||'No se pudo guardar; verifica el espacio del navegador.'));t.onerror=()=>{};
+   });
+   await refresh();render();
+  }catch(error){estado.textContent=error.message;button.disabled=false}
+ }
+ function mostrar(){
+  if(typeof selected==='undefined'||!selected||typeof tab==='undefined'||tab!=='Documentos'||document.querySelector('#documentos-locales'))return;
+  const app=document.querySelector('#app');if(!app)return;
+  const proceso=selected,panel=document.createElement('section');panel.id='documentos-locales';panel.className='panel';
+  panel.append(texto('h3','Archivos y versiones del proceso'),texto('p','Solo archivos ficticios. Se guardan en este navegador y se incluyen en la exportación JSON; no se comparten con otros usuarios. Máximo 500 KB por versión.'));
+  const form=document.createElement('form');form.className='formgrid';
+  const nombre=campo(form,'Nombre del documento',input('text','nombre'));nombre.maxLength=120;
+  const version=campo(form,'Versión',input('text','version'));version.maxLength=30;
+  const select=document.createElement('select');select.name='etapa';select.required=true;for(const etapa of etapas){const o=document.createElement('option');o.value=etapa;o.textContent=etapa;select.append(o)}campo(form,'Etapa',select);
+  const file=campo(form,'Archivo',input('file','archivo'));file.accept='.pdf,.docx,.xlsx,.txt,.png,.jpg,.jpeg';
+  const comentario=document.createElement('textarea');comentario.name='comentario';comentario.maxLength=1000;campo(form,'Comentario de cambios',comentario);
+  const button=texto('button','Guardar versión');button.type='submit';button.className='primary';form.append(button);form.addEventListener('submit',e=>guardar(e,proceso,panel));panel.append(form);
+  const status=texto('p','');status.setAttribute('role','status');panel.append(status);
+  const lista=records.filter(r=>r.processId===proceso&&r.type==='Versión documental'&&r.fileContent);panel.append(texto('h4',`Versiones locales (${lista.length})`));
+  if(!lista.length)panel.append(texto('p','Aún no hay archivos locales para este proceso.'));
+  for(const item of lista){const fila=document.createElement('div');fila.className='panel';fila.append(texto('strong',`${item.documentType} · versión ${item.documentVersion}`),texto('p',`${item.documentStage||'Sin etapa'} · ${item.date||'Sin fecha'} · ${item.fileName||'Archivo'}`),texto('p',item.detail||'Sin comentario'));const contenido=String(item.fileContent).match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const enlace=texto('a','Descargar archivo');enlace.href='data:application/octet-stream;base64,'+contenido[1];enlace.download=item.fileName||'archivo';fila.append(enlace)}else fila.append(texto('p','El archivo guardado no tiene un formato válido.'));panel.append(fila)}
+  app.append(panel);
+ }
+ new MutationObserver(mostrar).observe(document.body,{childList:true,subtree:true});mostrar();
+})();
