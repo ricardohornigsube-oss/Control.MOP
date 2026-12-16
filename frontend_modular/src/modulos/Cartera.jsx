@@ -3,7 +3,7 @@ import {consultar,guardar} from '../servicios/api.js';
 import Estado from '../componentes/Estado.jsx';
 import {filtrarCartera,filtrosIniciales,opcionesCartera} from '../servicios/filtrosCartera.js';
 
-export default function Cartera({abrir}) {
+export default function Cartera({abrir,revision=0}) {
   const [procesos, setProcesos] = useState(null);
   const [error, setError] = useState('');
   const [filtros, setFiltros] = useState({...filtrosIniciales});
@@ -14,6 +14,7 @@ export default function Cartera({abrir}) {
     Promise.all([consultar('/api/processes'),consultar('/api/services'),consultar('/api/me')]).then(([p,s,u]) => {if (vigente){setProcesos(p.processes);setServicios(s.services);setRol(u.role)}}).catch(e => {if (vigente) setError(e.message)});
     return () => { vigente = false; };
   }, []);
+  useEffect(()=>{if(revision>0)recargar().then(()=>setError('')).catch(e=>setError(e.message))},[revision]);
   async function crearServicio(event){event.preventDefault();let form=event.currentTarget;try{await guardar('/api/services',Object.fromEntries(new FormData(form)));form.reset();await recargar();setError('');setMensaje('Servicio creado.')}catch(e){setError(e.message)}}
   async function crearProceso(event){event.preventDefault();let form=event.currentTarget;try{await guardar('/api/processes',{...Object.fromEntries(new FormData(form)),stage:'Idea / necesidad'});form.reset();await recargar();setError('');setMensaje('Proceso creado como iniciativa.')}catch(e){setError(e.message)}}
   const visibles = filtrarCartera(procesos || [],filtros);

@@ -55,9 +55,13 @@ class TestLocal(unittest.TestCase):
 
     def test_auth_and_integrity(self):
         self.assertEqual(self.request('GET','/api/processes')[0],401)
+        self.assertEqual(self.request('GET','/api/process-stages')[0],401)
         self.assertEqual(self.request('POST','/api/login',{'username':'editor','password':'wrong'})[0],401)
         status,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})
         self.assertEqual(status,200);cookie=headers['Set-Cookie'].split(';')[0]
+        estado, catalogo, _=self.request('GET','/api/process-stages',cookie=cookie)
+        self.assertEqual(estado,200)
+        self.assertEqual(catalogo['stages'],list(server.PROCESS_STAGES))
         status,fibra,_=self.request('POST','/api/services',{'name':'Fibra óptica'},cookie)
         self.assertEqual(status,201)
         status,licencias,_=self.request('POST','/api/services',{'name':'Licencias'},cookie)
