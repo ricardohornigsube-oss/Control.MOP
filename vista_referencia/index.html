@@ -154,5 +154,21 @@ processForm=function(p={}){
     },true);
   }
 };
+// Adjunta un archivo de prueba al mismo registro, sin transacciones separadas.
+const recordFormOriginal=recordForm;
+recordForm=function(r={}){
+  recordFormOriginal(r);
+  const formulario=$('#recordform'),zona=document.createElement('label');
+  zona.className='field full';zona.textContent='Adjunto del registro (opcional; Word o PDF de hasta 500 KB)';
+  const archivo=document.createElement('input');archivo.type='file';archivo.accept='.pdf,.doc,.docx';zona.append(archivo);formulario.querySelector('.formgrid').append(zona);
+  let preparado=false;
+  formulario.addEventListener('submit',e=>{
+    const item=archivo.files[0];if(!item||preparado)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!/\.(pdf|doc|docx)$/i.test(item.name)||!item.size||item.size>500*1024){alert('Seleccione un Word o PDF de hasta 500 KB.');return}
+    const lector=new FileReader();lector.onerror=()=>alert('No se pudo leer el archivo.');
+    lector.onload=()=>{const campo=document.createElement('input');campo.type='hidden';campo.name='recordAttachment';campo.value=JSON.stringify({name:item.name,content:lector.result});formulario.append(campo);preparado=true;formulario.requestSubmit()};lector.readAsDataURL(item);
+  },true);
+};
 (async()=>{try{db=await openDb();await refresh();render()}catch(e){$('#app').innerHTML='<p class="error">No fue posible abrir la base local IndexedDB. Revise los permisos del navegador.</p>';console.error(e)}})();
 </script><script src="qa-aditivo.js" defer></script><script src="documentos-locales.js" defer></script></body></html>
