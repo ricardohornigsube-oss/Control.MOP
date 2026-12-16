@@ -6,8 +6,6 @@ import secrets
 import sqlite3
 import time
 import calendar
-import base64
-import binascii
 import tempfile
 from datetime import date
 from http import HTTPStatus
@@ -23,6 +21,8 @@ from dominio.integraciones import capacidades
 from dominio.limite_acceso import LimiteAcceso
 from dominio.libro_implementacion import validar_anotacion
 from base_datos.conexion import conectar_sqlite
+from rutas import revisiones as rutas_revisiones
+from rutas import finanzas as rutas_finanzas
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -224,30 +224,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(404, {'error':'Proceso no encontrado'})
                 events=db.execute('SELECT a.action,a.event_time,a.details,u.username AS author FROM audit_events a JOIN users u ON u.id=a.user_id WHERE a.entity_id=? ORDER BY a.id DESC LIMIT 100',(process_id,)).fetchall()
                 return self.respond(200, {'events':[dict(e) for e in events], 'limit':100})
-            if self.path.startswith('/api/reviews?process='):
-                from urllib.parse import parse_qs, urlsplit
-                process_id=parse_qs(urlsplit(self.path).query).get('process',[''])[0]
-                if not db.execute('SELECT 1 FROM processes WHERE id=?',(process_id,)).fetchone():
-                    return self.respond(404, {'error':'Proceso no encontrado'})
-                versions=[]
-                for row in db.execute('SELECT v.*,u.username AS author FROM review_versions v JOIN users u ON u.id=v.created_by WHERE v.process_id=? ORDER BY v.id DESC',(process_id,)).fetchall():
-                    item=dict(row)
-                    item['observations']=[dict(x) for x in db.execute('SELECT o.*,u.username AS author FROM review_observations o JOIN users u ON u.id=o.created_by WHERE o.version_id=? ORDER BY o.id',(row['id'],))]
-                    item['attachments']=[dict(x) for x in db.execute('SELECT a.id,a.filename,a.sha256,a.created_at,length(a.content) AS size,u.username AS author FROM review_attachments a JOIN users u ON u.id=a.created_by WHERE a.version_id=? ORDER BY a.id',(row['id'],))]
-                    versions.append(item)
-                return self.respond(200, {'versions':versions})
-            if self.path.startswith('/api/review-attachment/'):
-                attachment_id=self.path.removeprefix('/api/review-attachment/')
-                if not attachment_id.isdigit(): return self.respond(400, {'error':'Archivo inválido'})
-                attachment=db.execute('SELECT content,filename FROM review_attachments WHERE id=?',(int(attachment_id),)).fetchone()
-                if not attachment: return self.respond(404, {'error':'Archivo no encontrado'})
-                self.send_response(200)
-                self.send_header('Content-Type','application/octet-stream')
-                suffix=Path(attachment['filename']).suffix.lower()
-                self.send_header('Content-Disposition',f'attachment; filename="documento-{attachment_id}{suffix}"')
-                self.send_header('X-Content-Type-Options','nosniff')
-                self.send_header('Cache-Control','no-store')
-                self.end_headers(); self.wfile.write(attachment['content']); return
+            if rutas_revisiones.consultar(self, db): return
             if self.path.startswith('/api/records?process='):
                 from urllib.parse import parse_qs, urlsplit
                 process_id = parse_qs(urlsplit(self.path).query).get('process', [''])[0]
@@ -307,51 +284,7 @@ class Handler(BaseHTTPRequestHandler):
                 if 'mop_dev' in cookie:
                     db.execute('DELETE FROM sessions WHERE token_hash=?',(hashlib.sha256(cookie['mop_dev'].value.encode()).hexdigest(),))
                 return self.respond(200, {'ok':True}, [('Set-Cookie','mop_dev=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')])
-            if self.path == '/api/review-version':
-                if user['role'] not in ('admin','editor'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                process_id=str(data.get('process_id','')).strip(); category=str(data.get('category','')).strip()
-                description=str(data.get('description','')).strip(); reference=str(data.get('reference','')).strip()
-                if category not in ('rfi','licitacion') or not process_id or not description or len(description)>1000 or len(reference)>500:
-                    return self.respond(400, {'error':'Complete etapa y descripción válidas'})
-                db.execute('BEGIN IMMEDIATE')
-                if not db.execute('SELECT 1 FROM processes WHERE id=?',(process_id,)).fetchone():
-                    return self.respond(404, {'error':'Proceso no encontrado'})
-                version=db.execute('SELECT COALESCE(MAX(version),0)+1 FROM review_versions WHERE process_id=? AND category=?',(process_id,category)).fetchone()[0]
-                cursor=db.execute('INSERT INTO review_versions(process_id,category,version,description,reference,created_by) VALUES(?,?,?,?,?,?)',(process_id,category,version,description,reference,user['id']))
-                db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'crear_version_revision',process_id,json.dumps({'version_id':cursor.lastrowid,'category':category,'version':version},ensure_ascii=False)))
-                return self.respond(201, {'id':cursor.lastrowid,'version':version})
-            if self.path == '/api/review-observation':
-                if user['role'] not in ('admin','editor'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                try:
-                    version_id=int(data['version_id']); area=str(data.get('area','')).strip(); reviewer=str(data.get('reviewer','')).strip()
-                    decision=str(data.get('decision','')).strip(); comment=str(data.get('comment','')).strip()
-                    if not area or not reviewer or not comment or len(area)>200 or len(reviewer)>200 or len(comment)>4000 or decision not in ('observacion','conforme','rechazo'): raise ValueError()
-                    version=db.execute('SELECT process_id FROM review_versions WHERE id=?',(version_id,)).fetchone()
-                    if not version: raise ValueError()
-                    cursor=db.execute('INSERT INTO review_observations(version_id,area,reviewer,decision,comment,created_by) VALUES(?,?,?,?,?,?)',(version_id,area,reviewer,decision,comment,user['id']))
-                    db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'registrar_revision',version['process_id'],json.dumps({'version_id':version_id,'observation_id':cursor.lastrowid,'decision':decision},ensure_ascii=False)))
-                    return self.respond(201, {'id':cursor.lastrowid})
-                except (ValueError,KeyError,TypeError,sqlite3.IntegrityError):
-                    db.rollback(); return self.respond(400, {'error':'Revisión inválida o versión inexistente'})
-            if self.path == '/api/review-attachment':
-                if user['role'] not in ('admin','editor'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                try:
-                    version_id=int(data['version_id']); filename=str(data.get('filename','')).strip()
-                    if not filename or len(filename)>200 or '/' in filename or '\\' in filename or any(ord(c)<32 for c in filename): raise ValueError()
-                    if Path(filename).suffix.lower() not in ('.pdf','.docx','.xlsx','.txt'): raise ValueError()
-                    content=base64.b64decode(str(data.get('content','')),validate=True)
-                    if not content or len(content)>5*1024*1024: raise ValueError()
-                    version=db.execute('SELECT process_id FROM review_versions WHERE id=?',(version_id,)).fetchone()
-                    if not version: raise ValueError()
-                    digest=hashlib.sha256(content).hexdigest()
-                    cursor=db.execute('INSERT INTO review_attachments(version_id,filename,content,sha256,created_by) VALUES(?,?,?,?,?)',(version_id,filename,content,digest,user['id']))
-                    db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'adjuntar_version',version['process_id'],json.dumps({'attachment_id':cursor.lastrowid,'version_id':version_id,'filename':filename,'sha256':digest},ensure_ascii=False)))
-                    return self.respond(201, {'id':cursor.lastrowid,'sha256':digest})
-                except (ValueError,KeyError,TypeError,binascii.Error,sqlite3.IntegrityError):
-                    db.rollback(); return self.respond(400, {'error':'Archivo inválido, demasiado grande o versión inexistente'})
+            if rutas_revisiones.registrar(self, db, user, data): return
             if self.path == '/api/market-question':
                 if user['role'] not in ('admin','editor'): return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
@@ -602,41 +535,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(201, {'ok':True,'id':cursor.lastrowid})
                 except (ValueError,KeyError,TypeError,OverflowError,sqlite3.IntegrityError):
                     db.rollback(); return self.respond(400, {'error':'Anotación inválida o contrato inexistente'})
-            if self.path == '/api/financial-movements':
-                if user['role'] not in ('admin','editor'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                try:
-                    iid=int(data['installment_id']); kind=str(data['type']); value=int(data['amount']); reference=str(data['reference']).strip()
-                    source_id=int(data['source_id']) if data.get('source_id') else None
-                    if kind not in ('factura','nota_credito','pago','reverso') or not 0<value<=10**15 or not reference or len(reference)>200: raise ValueError()
-                    db.execute('BEGIN IMMEDIATE')
-                    q=db.execute('SELECT i.id,c.process_id FROM installments i JOIN contracts c ON c.id=i.contract_id WHERE i.id=?',(iid,)).fetchone()
-                    if not q: raise ValueError()
-                    if kind=='factura' and source_id: raise ValueError()
-                    if kind!='factura':
-                        expected='pago' if kind=='reverso' else 'factura'
-                        source=db.execute('SELECT * FROM financial_movements WHERE id=? AND installment_id=? AND type=?',(source_id,iid,expected)).fetchone()
-                        if not source: raise ValueError()
-                        linked=db.execute('SELECT COALESCE(SUM(amount),0) FROM financial_movements WHERE source_id=? AND type=?',(source_id,kind)).fetchone()[0]
-                        # Un pago reversado permite registrar un nuevo pago; la
-                        # restricción bruta sigue siendo válida para créditos y reversos.
-                        if kind != 'pago' and linked+value>source['amount']: raise ValueError()
-                    if kind in ('pago','nota_credito'):
-                        # La suma de créditos y pagos netos no puede superar la
-                        # factura de origen, aunque haya otras facturas en la cuota.
-                        credits=db.execute("SELECT COALESCE(SUM(amount),0) FROM financial_movements WHERE source_id=? AND type='nota_credito'",(source_id,)).fetchone()[0]
-                        payments=db.execute("SELECT COALESCE(SUM(amount),0) FROM financial_movements WHERE source_id=? AND type='pago'",(source_id,)).fetchone()[0]
-                        reversed_paid=db.execute("SELECT COALESCE(SUM(r.amount),0) FROM financial_movements r JOIN financial_movements pay ON pay.id=r.source_id WHERE r.type='reverso' AND pay.type='pago' AND pay.source_id=?",(source_id,)).fetchone()[0]
-                        if credits+payments-reversed_paid+value>source['amount']:
-                            raise ValueError()
-                    sums={r['type']:r['total'] for r in db.execute('SELECT type,SUM(amount) total FROM financial_movements WHERE installment_id=? GROUP BY type',(iid,))}
-                    sums[kind]=sums.get(kind,0)+value
-                    if sums.get('nota_credito',0)>sums.get('factura',0) or sums.get('reverso',0)>sums.get('pago',0) or sums.get('pago',0)-sums.get('reverso',0)>sums.get('factura',0)-sums.get('nota_credito',0): raise ValueError()
-                    cursor=db.execute('INSERT INTO financial_movements(installment_id,type,amount,reference,source_id,created_by) VALUES(?,?,?,?,?,?)',(iid,kind,value,reference,source_id,user['id']))
-                    db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'registrar_movimiento',q['process_id'],json.dumps({'movement_id':cursor.lastrowid,'type':kind,'amount':value},ensure_ascii=False)))
-                    return self.respond(201, {'ok':True,'id':cursor.lastrowid})
-                except (ValueError,KeyError,TypeError,OverflowError,sqlite3.IntegrityError):
-                    db.rollback(); return self.respond(400, {'error':'Movimiento inválido o monto excede el documento relacionado'})
+            if rutas_finanzas.registrar_movimiento(self, db, user, data): return
             if self.path == '/api/records':
                 if user['role'] not in ('admin','editor'):
                     return self.respond(403, {'error':'Permiso insuficiente'})

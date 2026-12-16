@@ -188,6 +188,30 @@ class TestLocal(unittest.TestCase):
         actual=self.request('GET','/api/contracts?process=QA-CONC',cookie=cookie)[1]['contracts'][0]
         self.assertEqual(actual['current_amount'],20)
 
+    def test_versiones_simultaneas_y_permiso_lector(self):
+        from concurrent.futures import ThreadPoolExecutor
+        _,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})
+        editor=headers['Set-Cookie'].split(';')[0]
+        _,servicio,_=self.request('POST','/api/services',{'name':'Versiones concurrentes ficticias'},editor)
+        proceso={'id':'QA-VERSION-CONC','name':'Versiones ficticias','service_id':servicio['id'],'stage':'Idea','rfi_id':'RFI-VC','tender_id':'LIC-VC'}
+        self.assertEqual(self.request('POST','/api/processes',proceso,editor)[0],201)
+        barrera=threading.Barrier(2)
+        def crear(numero):
+            barrera.wait()
+            return self.request('POST','/api/review-version',{'process_id':proceso['id'],'category':'rfi','description':f'Versión ficticia {numero}'},editor)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            resultados=list(executor.map(crear,range(2)))
+        self.assertEqual([r[0] for r in resultados],[201,201])
+        self.assertEqual(sorted(r[1]['version'] for r in resultados),[1,2])
+        with server.connect() as db:
+            db.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)',('lector-qa',server.password_hash('clave-prueba-123'),'lector'))
+        _,_,headers=self.request('POST','/api/login',{'username':'lector-qa','password':'clave-prueba-123'})
+        lector=headers['Set-Cookie'].split(';')[0]
+        self.assertEqual(self.request('GET','/api/reviews?process=QA-VERSION-CONC',cookie=lector)[0],200)
+        self.assertEqual(self.request('POST','/api/review-version',{'process_id':proceso['id'],'category':'rfi','description':'Sin permiso'},lector)[0],403)
+        self.assertEqual(self.request('POST','/api/review-observation',{'version_id':resultados[0][1]['id']},lector)[0],403)
+        self.assertEqual(self.request('POST','/api/review-attachment',{'version_id':resultados[0][1]['id']},lector)[0],403)
+
     def test_continuity_calendario(self):
         c={'recurring':1,'end_date':'2028-02-29','lead_months':12}
         self.assertEqual(server.continuity(c,None,date(2027,2,27))['status'],'fuera_ventana')
