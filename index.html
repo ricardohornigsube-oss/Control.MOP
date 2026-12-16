@@ -115,6 +115,7 @@ function exportBackup(){let obj={schema:'mop-rc5-prototype',version:1,exportedAt
 function validarRelacionesRespaldo(registros){
   const porId=new Map(registros.map(r=>[r.id,r]));
   for(const r of registros){
+    if(r.documentRecordId){const documento=porId.get(r.documentRecordId);if(!documento||documento.type!=='Versión documental'||documento.processId!==r.processId)throw Error('La revisión documental referencia una versión inexistente o de otro proceso');}
     if(r.installmentId){const cuota=porId.get(r.installmentId);if(!cuota||cuota.type!=='Cuota planificada'||cuota.processId!==r.processId)throw Error('Cuota vinculada inexistente o de otro proceso');}
     if(r.sourceId){const origen=porId.get(r.sourceId);const tipoEsperado=r.type==='Reverso'?'Pago':['Pago','Nota de crédito'].includes(r.type)?'Factura':null;if(!tipoEsperado||!origen||origen.type!==tipoEsperado||origen.processId!==r.processId||origen.installmentId!==r.installmentId)throw Error('Documento financiero de origen inválido o de otro proceso');}
   }
