@@ -16,3 +16,13 @@ test('configuración conserva respaldo y no ofrece permisos ficticios',()=>{
   assert.match(vista,/Homologación institucional/);
   assert.match(vista,/Procesos: <strong>1<\/strong>/);
 });
+
+test('rechaza relaciones financieras inexistentes o de otro proceso antes de restaurar',()=>{
+  const html=readFileSync(new URL('../../../vista_referencia/index.html',import.meta.url),'utf8');
+  const codigo=html.match(/function validarRelacionesRespaldo\(registros\)\{[\s\S]*?\n\}(?=\nasync function importBackup)/)?.[0];
+  assert.ok(codigo,'Falta validación de relaciones');
+  const contexto=vm.createContext({});vm.runInContext(codigo,contexto);
+  assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'P',processId:'A',type:'Pago',installmentId:'falta'}]),/Cuota vinculada/);
+  assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'C',processId:'B',type:'Cuota planificada'},{id:'P',processId:'A',type:'Pago',installmentId:'C'}]),/otro proceso/);
+  assert.doesNotThrow(()=>contexto.validarRelacionesRespaldo([{id:'C',processId:'A',type:'Cuota planificada'},{id:'F',processId:'A',type:'Factura',installmentId:'C'},{id:'P',processId:'A',type:'Pago',installmentId:'C',sourceId:'F'}]));
+});
