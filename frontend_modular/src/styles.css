@@ -25,3 +25,5 @@ nav[aria-label="Secciones del expediente"] button{background:#fff;color:#10344b;
 nav[aria-label="Secciones del expediente"] button[aria-current=page]{background:var(--mop-azul);border-color:var(--mop-azul);color:white}
 .indicadores article{background:#f8fbfd;border-color:var(--mop-borde)}
 @media(max-width:760px){aside{padding:1rem;border-top-width:5px}.navegacion{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}main{padding:1rem}section{padding:1rem}.filtros-panel label{flex-basis:100%}nav[aria-label="Secciones del expediente"] button{flex:1 1 140px}}
+.navegacion-expediente {display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0;padding:.75rem 0;border-bottom:1px solid #d9e1e8}
+.navegacion-expediente button[aria-pressed="true"] {background:#006fb3;color:#fff;border-color:#006fb3}
