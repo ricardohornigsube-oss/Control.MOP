@@ -3,6 +3,8 @@
 Usar solo con copias autorizadas y no subir los resultados a repositorios públicos.
 """
 import argparse
+import base64
+import hashlib
 import json
 import sqlite3
 from contextlib import closing
@@ -12,6 +14,21 @@ TABLAS = ('users', 'sessions', 'services', 'processes', 'audit_events', 'process
           'market_questions', 'tender_offers', 'tender_recommendations', 'review_versions',
           'review_observations', 'review_attachments', 'contracts', 'contract_changes',
           'installments', 'financial_movements', 'contract_journal')
+
+
+def huella_tabla(db, nombre):
+    """Huella determinista del contenido, incluidos BLOB y duplicados; no expone filas."""
+    columnas = [r[1] for r in db.execute('PRAGMA table_info("' + nombre + '")')]
+    filas = []
+    for fila in db.execute('SELECT * FROM "' + nombre + '"'):
+        valores = [({'blob_base64': base64.b64encode(v).decode('ascii')}
+                    if isinstance(v, bytes) else v) for v in fila]
+        contenido = json.dumps(valores, ensure_ascii=False, separators=(',', ':'),
+                               allow_nan=False).encode('utf-8')
+        filas.append(hashlib.sha256(contenido).hexdigest())
+    contenido = json.dumps({'columnas': columnas, 'filas': sorted(filas)},
+                           ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(contenido).hexdigest()
 
 
 def inspeccionar(ruta):
@@ -24,6 +41,7 @@ def inspeccionar(ruta):
         faltantes=sorted(set(TABLAS)-disponibles)
         conteos={nombre:db.execute('SELECT COUNT(*) FROM "'+nombre+'"').fetchone()[0]
                  for nombre in TABLAS if nombre in disponibles}
+        huellas={nombre:huella_tabla(db, nombre) for nombre in TABLAS if nombre in disponibles}
         errores_integridad=db.execute('PRAGMA integrity_check').fetchall()
         errores_referencia=db.execute('PRAGMA foreign_key_check').fetchall()
         resumen={}
@@ -33,13 +51,14 @@ def inspeccionar(ruta):
             resumen['cuotas_planificadas']=db.execute('SELECT COALESCE(SUM(planned_amount),0) FROM installments').fetchone()[0]
         if 'financial_movements' in disponibles:
             resumen['movimientos']={tipo:total for tipo,total in db.execute('SELECT type,COALESCE(SUM(amount),0) FROM financial_movements GROUP BY type ORDER BY type')}
-        return {'tablas':conteos,'tablas_faltantes':faltantes,'resumen_financiero':resumen,
+        return {'tablas':conteos,'huellas':huellas,'tablas_faltantes':faltantes,'resumen_financiero':resumen,
                 'integridad_ok':errores_integridad==[('ok',)],'errores_referenciales':len(errores_referencia)}
 
 
 def comparar(primero,segundo):
-    """Comparación de control; no certifica equivalencia de cada fila ni autoriza migración."""
+    """Compara contenido de tablas SQLite; no autoriza migración ni valida UX."""
     return {'conteos_iguales':primero['tablas']==segundo['tablas'],
+            'contenido_igual':primero['huellas']==segundo['huellas'],
             'totales_iguales':primero['resumen_financiero']==segundo['resumen_financiero'],
             'estructuras_completas':not primero['tablas_faltantes'] and not segundo['tablas_faltantes'],
             'integridad_ok':primero['integridad_ok'] and segundo['integridad_ok'],

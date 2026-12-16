@@ -17,3 +17,7 @@ La aplicación es de desarrollo local; no está autorizada para datos reales ni 
 El servidor local incluye un límite básico de 30 intentos de acceso por origen en 60 segundos, mantenido en memoria. No se comparte entre instancias, no sobrevive reinicios y no sustituye controles, identidad, MFA ni monitoreo de un entorno productivo.
 
 Las pruebas automáticas no sustituyen pruebas de navegador, seguridad, concurrencia ni aceptación del MOP. No usar datos reales hasta resolver identidad, acceso, seguridad, respaldo, alojamiento y aprobación institucional.
+
+## Comprobación de copias SQLite
+
+`PYTHONPATH=aplicacion python3 aplicacion/herramientas/inspeccionar_migracion.py ORIGEN COPIA` abre ambos archivos en modo lectura y compara conteos, sumas, integridad, claves foráneas y huellas del contenido de cada tabla conocida, incluidos los adjuntos binarios. La salida puede revelar metadatos y debe mantenerse privada. Usar únicamente copias autorizadas; esta herramienta no crea respaldos, no compara PostgreSQL ni IndexedDB y no sustituye una restauración probada. Las huellas no permiten inferir que la lógica de negocio o la interfaz sean equivalentes.
