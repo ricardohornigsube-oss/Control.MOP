@@ -12,11 +12,17 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server
+from dominio.limite_acceso import LimiteAcceso
 
 class TestLocal(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory()
+        cls.base_anterior=server.DATABASE
+        cls.limite_anterior=server.LIMITE_LOGIN
+        # La suite realiza muchos inicios de sesión ficticios desde la misma IP.
+        # Aislar el limitador evita contaminar otras pruebas sin cambiar producción.
+        server.LIMITE_LOGIN=LimiteAcceso(maximo=10000,ventana=60)
         server.DATABASE=Path(cls.tmp.name)/'test.sqlite3'
         server.initialise()
         with server.connect() as db:
@@ -28,7 +34,10 @@ class TestLocal(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.http.shutdown();cls.http.server_close();cls.tmp.cleanup()
+        cls.http.shutdown();cls.http.server_close();cls.thread.join()
+        server.DATABASE=cls.base_anterior
+        server.LIMITE_LOGIN=cls.limite_anterior
+        cls.tmp.cleanup()
 
     def request(self,method,path,data=None,cookie=None,origin=True):
         headers={}
