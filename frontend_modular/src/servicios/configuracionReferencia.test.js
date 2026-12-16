@@ -25,4 +25,7 @@ test('rechaza relaciones financieras inexistentes o de otro proceso antes de res
   assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'P',processId:'A',type:'Pago',installmentId:'falta'}]),/Cuota vinculada/);
   assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'C',processId:'B',type:'Cuota planificada'},{id:'P',processId:'A',type:'Pago',installmentId:'C'}]),/otro proceso/);
   assert.doesNotThrow(()=>contexto.validarRelacionesRespaldo([{id:'C',processId:'A',type:'Cuota planificada'},{id:'F',processId:'A',type:'Factura',installmentId:'C'},{id:'P',processId:'A',type:'Pago',installmentId:'C',sourceId:'F'}]));
+  assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'D',processId:'B',type:'Versión documental'},{id:'R',processId:'A',type:'Validación interna',documentRecordId:'D'}]),/otro proceso/);
+  assert.throws(()=>contexto.validarRelacionesRespaldo([{id:'R',processId:'A',type:'Validación interna',documentRecordId:'inexistente'}]),/inexistente/);
+  assert.doesNotThrow(()=>contexto.validarRelacionesRespaldo([{id:'D',processId:'A',type:'Versión documental'},{id:'R',processId:'A',type:'Validación interna',documentRecordId:'D'}]));
 });
