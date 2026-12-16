@@ -42,7 +42,7 @@
   if(typeof selected==='undefined'||!selected||typeof tab==='undefined'||tab!=='Documentos'||document.querySelector('#documentos-locales'))return;
   const app=document.querySelector('#app');if(!app)return;
   const proceso=selected,panel=document.createElement('section');panel.id='documentos-locales';panel.className='panel';
-  panel.append(texto('h3','Archivos y versiones del proceso'),texto('p','Solo archivos ficticios. Se guardan en este navegador y se incluyen en la exportación JSON; no se comparten con otros usuarios. Máximo 500 KB por versión.'),texto('p','Las revisiones son declaraciones locales: no verifican identidad ni facultades y no constituyen una aprobación oficial. Una nueva versión comienza sin revisiones.'));
+  panel.append(texto('h3','Documentos y versiones del expediente'),texto('p','Entorno de prueba: carga únicamente documentos no confidenciales. Los archivos se guardan en este navegador y se incluyen en el respaldo JSON; no se sincronizan con otros equipos. Límite: 500 KB por versión.'),texto('p','Las revisiones registradas aquí son informativas: el sistema no verifica la identidad ni las facultades del revisor. Cada versión inicia sin revisiones y no constituye una aprobación oficial.'));
   const form=document.createElement('form');form.className='formgrid';
   const nombre=campo(form,'Nombre del documento',input('text','nombre'));nombre.maxLength=120;
   const version=campo(form,'Versión',input('text','version'));version.maxLength=30;
@@ -62,8 +62,8 @@
    const revisiones=records.filter(r=>r.processId===proceso&&r.documentRecordId===item.id);fila.append(texto('h5',`Revisiones declaradas (${revisiones.length})`));
    if(!revisiones.length)fila.append(texto('p','Sin revisiones registradas para esta versión.'));
    for(const rev of revisiones)fila.append(texto('p',`${rev.date||'Sin fecha'} · ${rev.responsible||'Sin persona'} · ${rev.reviewArea||'Sin área'} · ${rev.recordStatus||'Sin decisión'}: ${rev.detail||''}`));
-   const detalle=document.createElement('details'),titulo=texto('summary','Registrar revisión de esta versión');detalle.append(titulo);
-   const revision=document.createElement('form');revision.className='formgrid';const persona=campo(revision,'Persona declarada',input('text','persona'));persona.maxLength=120;const area=campo(revision,'Área',input('text','area'));area.maxLength=120;
+   const detalle=document.createElement('details'),titulo=texto('summary','Registrar comentario o revisión de esta versión');detalle.append(titulo);
+   const revision=document.createElement('form');revision.className='formgrid';const persona=campo(revision,'Nombre del revisor (declarado)',input('text','persona'));persona.maxLength=120;const area=campo(revision,'Área del revisor (declarada)',input('text','area'));area.maxLength=120;
    const decision=document.createElement('select');decision.name='decision';for(const estado of ['Pendiente','Observado','Aprobado','Rechazado']){const o=document.createElement('option');o.value=estado;o.textContent=estado;decision.append(o)}campo(revision,'Decisión declarada',decision);
    const obs=document.createElement('textarea');obs.name='observacion';obs.required=true;obs.maxLength=1000;campo(revision,'Comentario',obs);const enviar=texto('button','Guardar revisión local');enviar.type='submit';revision.append(enviar);revision.addEventListener('submit',e=>registrarRevision(e,proceso,item,panel));detalle.append(revision);fila.append(detalle);panel.append(fila)
   }
