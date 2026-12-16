@@ -6,6 +6,18 @@
  function campo(form,label,control){const e=document.createElement('label');e.className='field';e.append(document.createTextNode(label),control);form.append(e);return control}
  function input(type,name){const e=document.createElement('input');e.type=type;e.name=name;e.required=true;return e}
  function datosArchivo(archivo){return new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=()=>fail(Error('No se pudo leer el archivo.'));reader.readAsDataURL(archivo)})}
+ async function registrarRevision(e,proceso,documento,panel){
+  e.preventDefault();const form=e.currentTarget,estado=panel.querySelector('[role=status]'),button=form.querySelector('button');
+  const persona=form.elements.persona.value.trim(),area=form.elements.area.value.trim(),decision=form.elements.decision.value,comentario=form.elements.observacion.value.trim();
+  if(!persona||!area||!comentario||!['Pendiente','Observado','Aprobado','Rechazado'].includes(decision)){estado.textContent='Completa persona, área, decisión y comentario.';return}
+  button.disabled=true;
+  try{await new Promise((resolve,reject)=>{
+   const t=db.transaction(['records'],'readwrite'),store=t.objectStore('records'),consulta=store.get(documento.id);let error='';
+   consulta.onsuccess=()=>{const actual=consulta.result;if(!actual||actual.processId!==proceso||actual.type!=='Versión documental'){error='La versión ya no está disponible.';t.abort();return}
+    store.add({id:crypto.randomUUID(),processId:proceso,type:'Validación interna',detail:comentario,date:new Date().toISOString().slice(0,10),responsible:persona,reviewArea:area,recordStatus:decision,documentRecordId:documento.id,documentType:actual.documentType,documentVersion:actual.documentVersion,amount:0,reference:'Revisión local declarada; no autentica ni autoriza'});
+   };t.oncomplete=resolve;t.onabort=()=>reject(Error(error||'No se pudo guardar la revisión.'));t.onerror=()=>{};
+  });await refresh();render()}catch(error){estado.textContent=error.message;button.disabled=false}
+ }
  async function guardar(e,proceso,panel){
   e.preventDefault();const form=e.currentTarget,estado=panel.querySelector('[role=status]'),button=form.querySelector('button');
   const archivo=form.elements.archivo.files[0],nombre=form.elements.nombre.value.trim(),version=form.elements.version.value.trim(),etapa=form.elements.etapa.value,comentario=form.elements.comentario.value.trim();
@@ -30,7 +42,7 @@
   if(typeof selected==='undefined'||!selected||typeof tab==='undefined'||tab!=='Documentos'||document.querySelector('#documentos-locales'))return;
   const app=document.querySelector('#app');if(!app)return;
   const proceso=selected,panel=document.createElement('section');panel.id='documentos-locales';panel.className='panel';
-  panel.append(texto('h3','Archivos y versiones del proceso'),texto('p','Solo archivos ficticios. Se guardan en este navegador y se incluyen en la exportación JSON; no se comparten con otros usuarios. Máximo 500 KB por versión.'));
+  panel.append(texto('h3','Archivos y versiones del proceso'),texto('p','Solo archivos ficticios. Se guardan en este navegador y se incluyen en la exportación JSON; no se comparten con otros usuarios. Máximo 500 KB por versión.'),texto('p','Las revisiones son declaraciones locales: no verifican identidad ni facultades y no constituyen una aprobación oficial. Una nueva versión comienza sin revisiones.'));
   const form=document.createElement('form');form.className='formgrid';
   const nombre=campo(form,'Nombre del documento',input('text','nombre'));nombre.maxLength=120;
   const version=campo(form,'Versión',input('text','version'));version.maxLength=30;
@@ -46,7 +58,15 @@
    try{const adjunto=JSON.parse(registro.recordAttachment),contenido=String(adjunto.content||'').match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const fila=document.createElement('p'),a=texto('a',`Descargar ${registro.type} · ${adjunto.name||'Archivo'}`);a.href='data:application/octet-stream;base64,'+contenido[1];a.download=adjunto.name||'archivo';fila.append(a);panel.append(fila)}}catch{panel.append(texto('p','No fue posible leer un adjunto del registro.'))}
   }
   if(!lista.length)panel.append(texto('p','Aún no hay archivos locales para este proceso.'));
-  for(const item of lista){const fila=document.createElement('div');fila.className='panel';fila.append(texto('strong',`${item.documentType} · versión ${item.documentVersion}`),texto('p',`${item.documentStage||'Sin etapa'} · ${item.date||'Sin fecha'} · ${item.fileName||'Archivo'}`),texto('p',item.detail||'Sin comentario'));const contenido=String(item.fileContent).match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const enlace=texto('a','Descargar archivo');enlace.href='data:application/octet-stream;base64,'+contenido[1];enlace.download=item.fileName||'archivo';fila.append(enlace)}else fila.append(texto('p','El archivo guardado no tiene un formato válido.'));panel.append(fila)}
+  for(const item of lista){const fila=document.createElement('div');fila.className='panel';fila.append(texto('strong',`${item.documentType} · versión ${item.documentVersion}`),texto('p',`${item.documentStage||'Sin etapa'} · ${item.date||'Sin fecha'} · ${item.fileName||'Archivo'}`),texto('p',item.detail||'Sin comentario'));const contenido=String(item.fileContent).match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);if(contenido){const enlace=texto('a','Descargar archivo');enlace.href='data:application/octet-stream;base64,'+contenido[1];enlace.download=item.fileName||'archivo';fila.append(enlace)}else fila.append(texto('p','El archivo guardado no tiene un formato válido.'));
+   const revisiones=records.filter(r=>r.processId===proceso&&r.documentRecordId===item.id);fila.append(texto('h5',`Revisiones declaradas (${revisiones.length})`));
+   if(!revisiones.length)fila.append(texto('p','Sin revisiones registradas para esta versión.'));
+   for(const rev of revisiones)fila.append(texto('p',`${rev.date||'Sin fecha'} · ${rev.responsible||'Sin persona'} · ${rev.reviewArea||'Sin área'} · ${rev.recordStatus||'Sin decisión'}: ${rev.detail||''}`));
+   const detalle=document.createElement('details'),titulo=texto('summary','Registrar revisión de esta versión');detalle.append(titulo);
+   const revision=document.createElement('form');revision.className='formgrid';const persona=campo(revision,'Persona declarada',input('text','persona'));persona.maxLength=120;const area=campo(revision,'Área',input('text','area'));area.maxLength=120;
+   const decision=document.createElement('select');decision.name='decision';for(const estado of ['Pendiente','Observado','Aprobado','Rechazado']){const o=document.createElement('option');o.value=estado;o.textContent=estado;decision.append(o)}campo(revision,'Decisión declarada',decision);
+   const obs=document.createElement('textarea');obs.name='observacion';obs.required=true;obs.maxLength=1000;campo(revision,'Comentario',obs);const enviar=texto('button','Guardar revisión local');enviar.type='submit';revision.append(enviar);revision.addEventListener('submit',e=>registrarRevision(e,proceso,item,panel));detalle.append(revision);fila.append(detalle);panel.append(fila)
+  }
   app.append(panel);
  }
  new MutationObserver(mostrar).observe(document.body,{childList:true,subtree:true});mostrar();
