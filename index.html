@@ -131,10 +131,26 @@ function validarServicioSucesor(data,lista){
   for(const anterior of procesosActuales)if(anterior.id!==data.id&&anterior.successor===data.id){const error=verificar(anterior,data);if(error)return error}
   return '';
 }
+function agruparCamposFormulario(formulario,grupos){
+  const grid=formulario.querySelector('.formgrid');
+  for(const [titulo,nombres] of grupos){
+    const campos=nombres.map(n=>formulario.querySelector(`[name="${n}"]`)?.closest('label')).filter(Boolean);
+    if(!campos.length)continue;
+    const seccion=document.createElement('details');seccion.className='full';
+    const tituloSeccion=document.createElement('summary');tituloSeccion.textContent=titulo;seccion.append(tituloSeccion);
+    const contenido=document.createElement('div');contenido.className='formgrid';campos.forEach(c=>contenido.append(c));seccion.append(contenido);grid.append(seccion);
+  }
+}
 const processFormOriginal=processForm;
 processForm=function(p={}){
   processFormOriginal(p);
   const formulario=$('#processform');
+  agruparCamposFormulario(formulario,[
+    ['RFI · completar cuando corresponda',['rfiId','year','rfiVisibility','rfiForum','rfiOfficialStatus','rfiOfficialRef']],
+    ['Licitación · completar cuando corresponda',['mp','tenderYear','tenderOfficialStatus','tenderOfficialRef']],
+    ['Implementación y contrato',['implementationStart','implementationEnd','implementationActual','contractAmount','contractMonths','contractStart','endDate']],
+    ['Continuidad y renovación',['recurrent','leadDays','successor']]
+  ]);
   formulario.addEventListener('submit',e=>{
     const datos={...p,...Object.fromEntries(new FormData(formulario))};datos.id=datos.id.trim();datos.successor=datos.successor.trim();
     const error=validarServicioSucesor(datos,processes);
@@ -159,6 +175,14 @@ const recordFormOriginal=recordForm;
 recordForm=function(r={}){
   recordFormOriginal(r);
   const formulario=$('#recordform'),zona=document.createElement('label');
+  const instrucciones=formulario.previousElementSibling;
+  if(instrucciones)instrucciones.textContent='Elige el tipo y describe el registro. Puedes adjuntar un Word o PDF; se guarda solo en este navegador y no constituye una actuación oficial.';
+  formulario.querySelectorAll('.form-instruction').forEach(e=>e.hidden=true);
+  agruparCamposFormulario(formulario,[
+    ['Cuota y documento financiero',['installmentId','sourceId','amount']],
+    ['Responsables y revisión',['provider','responsible','reviewRole','reviewArea','recordStatus','dueDate']],
+    ['Evaluación y versión documental',['evaluationCriterion','recordedScore','documentType','documentVersion','currentVersion','reference']]
+  ]);
   zona.className='field full';zona.textContent='Adjunto del registro (opcional; Word o PDF de hasta 500 KB)';
   const archivo=document.createElement('input');archivo.type='file';archivo.accept='.pdf,.doc,.docx';zona.append(archivo);formulario.querySelector('.formgrid').append(zona);
   let preparado=false;
