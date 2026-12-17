@@ -16,5 +16,17 @@
     if(!Number.isSafeInteger(globalTotal)||!Number.isSafeInteger(total)||!Number.isSafeInteger(globalTotal-total))throw Error('Montos fuera de rango');
     return {global:globalTotal,asignado:total,diferencia:globalTotal-total,procesos:planes.length,incompletos};
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={conciliar};else root.mopPacConciliacion={conciliar};
+  function pagoHasta(registros,proceso,ano,corte){
+    const fechaValida=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return false;const d=new Date(s+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===s};
+    if(!fechaValida(corte)||Number(corte.slice(0,4))!==Number(ano))throw Error('Fecha de corte inválida para el año PAC');
+    let total=0,excluidos=0;
+    for(const r of registros.filter(x=>x.processId===proceso&&['Pago','Reverso'].includes(x.type))){
+      if(!fechaValida(r.date)||r.amount==null||String(r.amount).trim()===''||!Number.isSafeInteger(Number(r.amount))||Number(r.amount)<0){excluidos++;continue}
+      if(Number(r.date.slice(0,4))!==Number(ano)||r.date>corte)continue;
+      total+=(r.type==='Reverso'?-1:1)*Number(r.amount);
+      if(!Number.isSafeInteger(total))throw Error('Monto fuera de rango seguro');
+    }
+    return {total,excluidos};
+  }
+  if(typeof module!=='undefined'&&module.exports)module.exports={conciliar,pagoHasta};else root.mopPacConciliacion={conciliar,pagoHasta};
 })(typeof window!=='undefined'?window:globalThis);
