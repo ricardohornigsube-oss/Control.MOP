@@ -28,5 +28,16 @@
     }
     return {total,excluidos};
   }
-  if(typeof module!=='undefined'&&module.exports)module.exports={conciliar,pagoHasta};else root.mopPacConciliacion={conciliar,pagoHasta};
+  function estadoComparacion(resultado,monto){
+    if(!resultado||!Number.isSafeInteger(resultado.total)||!Number.isSafeInteger(resultado.excluidos)||resultado.excluidos<0||!Number.isSafeInteger(monto)||monto<0)throw Error('Comparación inválida');
+    const diferencia=resultado.total-monto;if(!Number.isSafeInteger(diferencia))throw Error('Monto fuera de rango');
+    return {diferencia,estado:resultado.excluidos?'parcial':diferencia===0?'coincide':'diferencia'};
+  }
+  function guardarHistorial(anterior,nueva,historial,ahora){
+    const lista=Array.isArray(historial)?historial.slice():[];
+    const campos=['monto','fechaCorte','fecha','referencia','responsable'];
+    if(anterior&&campos.some(c=>anterior[c]!==nueva?.[c]))lista.push({...anterior,archivadaEn:ahora});
+    return lista;
+  }
+  if(typeof module!=='undefined'&&module.exports)module.exports={conciliar,pagoHasta,estadoComparacion,guardarHistorial};else root.mopPacConciliacion={conciliar,pagoHasta,estadoComparacion,guardarHistorial};
 })(typeof window!=='undefined'?window:globalThis);
