@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/postgresql-pruebas.yml'
       - 'aplicacion/base_datos/postgresql/**'
+      - 'aplicacion/pruebas/test_cartera_postgresql.py'
 
 permissions:
   contents: read
@@ -22,6 +23,8 @@ jobs:
           POSTGRES_USER: mop_qa
           POSTGRES_PASSWORD: solo-prueba-sin-datos-reales
           POSTGRES_DB: mop_qa
+        ports:
+          - 127.0.0.1:15432:5432
         options: >-
           --health-cmd "pg_isready -U mop_qa -d mop_qa"
           --health-interval 10s
@@ -38,6 +41,13 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO services(name) VALUES ('Fibra QA'); INSERT INTO processes(id,service_id,name,stage) VALUES ('QA-1',1,'Prueba ficticia','Idea');"
           if docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO processes(id,service_id,name,stage) VALUES ('QA-2',999,'Sin servicio','Idea');"; then echo 'Error: clave foránea no validada'; exit 1; fi
           if docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO services(name) VALUES ('fibra qa');"; then echo 'Error: unicidad insensible a mayúsculas no validada'; exit 1; fi
+      - name: Instalar conector PostgreSQL para pruebas
+        run: python -m pip install 'psycopg[binary]==3.2.13'
+      - name: Probar repositorio contra PostgreSQL aislado
+        env:
+          PYTHONPATH: aplicacion
+          MOP_TEST_POSTGRES_DSN: postgresql://mop_qa:solo-prueba-sin-datos-reales@127.0.0.1:15432/mop_qa
+        run: python -m unittest discover -s aplicacion/pruebas -p 'test_cartera_postgresql.py' -v
       - name: Validar conexión y versión
         run: docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "SELECT version();"
       - name: Escribir y verificar datos ficticios
