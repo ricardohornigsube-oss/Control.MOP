@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/postgresql-pruebas.yml'
+      - 'aplicacion/base_datos/postgresql/**'
 
 permissions:
   contents: read
@@ -27,6 +28,16 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar esquema experimental dos veces
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa < aplicacion/base_datos/postgresql/schema_experimental.sql
+          docker exec -i "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa < aplicacion/base_datos/postgresql/schema_experimental.sql
+      - name: Verificar relaciones y unicidad
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO services(name) VALUES ('Fibra QA'); INSERT INTO processes(id,service_id,name,stage) VALUES ('QA-1',1,'Prueba ficticia','Idea');"
+          if docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO processes(id,service_id,name,stage) VALUES ('QA-2',999,'Sin servicio','Idea');"; then echo 'Error: clave foránea no validada'; exit 1; fi
+          if docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "INSERT INTO services(name) VALUES ('fibra qa');"; then echo 'Error: unicidad insensible a mayúsculas no validada'; exit 1; fi
       - name: Validar conexión y versión
         run: docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "SELECT version();"
       - name: Escribir y verificar datos ficticios
