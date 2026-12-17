@@ -9,7 +9,7 @@ La aplicación es de desarrollo local; no está autorizada para datos reales ni 
 | React: ofertas | Registro y recomendaciones locales conectados a API | Compila; pruebas existentes de API; no constituye adjudicación oficial ni tiene validación visual |
 | React: finanzas y contratos | Consulta, algunas acciones y libro interno por contrato | Compila; faltan funciones completas y pruebas de interfaz |
 | Backend | Python con reglas de cartera, credenciales locales, finanzas, continuidad, revisiones y libro separadas; rutas de versiones/revisiones/adjuntos y registro financiero en `aplicacion/rutas/` | Pruebas de dominio e integración, incluida concurrencia de versiones y permiso de lectura; la mayoría de rutas aún reside en `server.py`. Las consultas siguen usando SQLite y no hay permisos por expediente |
-| Base de datos | SQLite local | La aplicación no utiliza PostgreSQL; no hay migración validada |
+| Base de datos | SQLite local; conexión e inicialización separadas en `aplicacion/base_datos/` | La aplicación no utiliza PostgreSQL; no hay migración validada. El arranque rechaza `MOP_DB_ENGINE` distinto de `sqlite` en vez de recurrir silenciosamente a SQLite |
 | Respaldo | Copia local descargable por administración | Prueba de restauración aislada existente; falta operación institucional |
 | Repositorio público | Código sin base ni documentos locales | Excluir siempre datos reales, respaldos, secretos y adjuntos |
 | GitHub Pages | HTML principal con almacenamiento local; vista React parcial con consulta y registro limitado de notas | Ninguna conectada al backend; publicación automática pendiente de permisos |

@@ -20,7 +20,8 @@ from dominio.credenciales import password_hash, verify
 from dominio.integraciones import capacidades
 from dominio.limite_acceso import LimiteAcceso
 from dominio.libro_implementacion import validar_anotacion
-from base_datos.conexion import conectar_sqlite
+from base_datos.conexion import conectar_sqlite, validar_motor
+from base_datos.inicializacion import inicializar_sqlite
 from rutas import revisiones as rutas_revisiones
 from rutas import finanzas as rutas_finanzas
 
@@ -41,16 +42,7 @@ def connect():
     return conectar_sqlite(DATABASE)
 
 def initialise():
-    with connect() as db:
-        db.executescript(SCHEMA.read_text(encoding='utf-8'))
-        columns={r['name'] for r in db.execute('PRAGMA table_info(contracts)')}
-        for name,definition in [('end_date',"TEXT NOT NULL DEFAULT ''"),('recurring',"INTEGER NOT NULL DEFAULT 0"),('lead_months',"INTEGER NOT NULL DEFAULT 12")]:
-            if name not in columns:
-                db.execute(f'ALTER TABLE contracts ADD COLUMN {name} {definition}')
-        columns={r['name'] for r in db.execute('PRAGMA table_info(processes)')}
-        for name in ('rfi_year','tender_year'):
-            if name not in columns:
-                db.execute(f'ALTER TABLE processes ADD COLUMN {name} INTEGER')
+    inicializar_sqlite(connect, SCHEMA)
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, code, obj, headers=()):
@@ -558,6 +550,10 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(404, {'error':'No encontrado'})
 
 if __name__ == '__main__':
+    try:
+        validar_motor(os.environ.get('MOP_DB_ENGINE', 'sqlite'))
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     initialise()
     password = os.environ.get('MOP_DEV_PASSWORD', '')
     if len(password) < 12:

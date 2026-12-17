@@ -2,6 +2,12 @@
 import sqlite3
 
 
+def validar_motor(motor):
+    """Evita iniciar con SQLite cuando se solicita otro motor aún no implementado."""
+    if motor.strip().lower() != 'sqlite':
+        raise ValueError('Motor no disponible: este servidor de desarrollo solo admite SQLite.')
+
+
 class ClosingConnection(sqlite3.Connection):
     def __exit__(self, exc_type, exc_value, traceback):
         try:
