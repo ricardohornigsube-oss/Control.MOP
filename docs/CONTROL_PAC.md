@@ -10,6 +10,8 @@ El control no importa Excel ni usa datos de la planilla. Permite declarar presup
 
 Desde la sección PAC existe adicionalmente una asignación global declarada por año y subtítulo, con presupuesto inicial y ajustes individuales fechados. La asignación global no se suma a la distribución por proceso y no valida su conciliación. Las decisiones no están autenticadas. Se almacena en `settings` y **no forma parte del respaldo general JSON**: se debe descargar y conservar el respaldo específico de presupuestos desde el panel. La importación de ese archivo es aditiva y rechaza conflictos sin reemplazar registros. Respaldar y restaurar por separado procesos y presupuestos; ambas operaciones deben ser probadas con información ficticia antes de confiar en ellas.
 
+La vista de asignación global también compara el total vigente de cada subtítulo con los montos asignados a procesos del mismo año y subtítulo. Excluye y contabiliza procesos sin monto válido; con exclusiones, la diferencia es parcial. No contrasta con un sistema contable ni acredita pagos oficiales. La comparación global incluye todos los procesos y no aplica los filtros de la cartera.
+
 Para homologación se requiere definir por el MOP el significado de facturación, pago y ejecución, el calendario de corte, la fuente de verdad y los criterios de migración y conciliación. No copiar el archivo ni datos del cliente al repositorio público.
 
 ## Indicadores internos añadidos
