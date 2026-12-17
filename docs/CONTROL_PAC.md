@@ -9,3 +9,7 @@ En la interfaz de referencia, «PAC y presupuesto» guarda por proceso y año su
 El control no importa Excel ni usa datos de la planilla, no modela las asignaciones y ajustes presupuestarios por subtítulo, no calcula importes por moneda de compra ni concilia pagos con contabilidad. Las resoluciones y referencias son texto, no archivos ni datos verificados. Un proceso puede tener una planificación anual; no se representan múltiples ítems presupuestarios por proceso. El saldo mostrado es programación vigente menos pago neto, no saldo contractual ni devengo. El almacenamiento es IndexedDB del navegador, no SQL ni compartido. No usar para datos institucionales reales.
 
 Para homologación se requiere definir por el MOP el significado de facturación, pago y ejecución, el calendario de corte, la fuente de verdad y los criterios de migración y conciliación. No copiar el archivo ni datos del cliente al repositorio público.
+
+## Indicadores internos añadidos
+
+El panel muestra variación de programación (vigente − inicial), avance de pagos (pagado neto / programación vigente), avance de facturación (facturado neto / programación vigente) y saldo facturado (facturado neto − pagado neto). La tabla agrupa por subtítulo con los mismos criterios y filtros de la cartera. Si la programación vigente es cero, los porcentajes se presentan como no disponibles. No son equivalentes a los porcentajes de ejecución presupuestaria del Excel: falta registrar y conciliar el presupuesto asignado y sus ajustes antes de usarlos como denominador.
