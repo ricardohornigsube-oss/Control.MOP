@@ -1,0 +1,44 @@
+name: Validación de arquitectura y pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Pruebas del backend SQLite aislado
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ejecutar pruebas existentes
+        env:
+          PYTHONPATH: aplicacion
+          MOP_DEV_PASSWORD: clave-ficticia-exclusiva-para-pruebas
+        run: python -m unittest discover -s aplicacion/pruebas -p 'test_*.py' -v
+  frontend:
+    name: Compilar interfaz React
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend_modular
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.15.9'
+      - name: Instalar dependencias exactas
+        run: pnpm install --frozen-lockfile
+      - name: Compilar interfaz
+        run: pnpm run build
