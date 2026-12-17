@@ -47,3 +47,12 @@ class IntegracionesTest(unittest.TestCase):
         self.assertFalse(data['acceso_externo'])
         self.assertTrue(all(c['estado']=='pendiente' for c in data['capacidades']))
         self.assertEqual(self.request('/api/integraciones/ejecutar',{},headers['Set-Cookie'].split(';')[0])[0],404)
+
+    def test_rutas_de_licitaciones_exigen_sesion_y_denegan_escritura_a_lector(self):
+        self.assertEqual(self.request('/api/market-questions?process=QA&category=rfi')[0],401)
+        self.assertEqual(self.request('/api/tender-offers?process=QA')[0],401)
+        _,_,headers=self.request('/api/login',{'username':'lector-qa','password':'clave ficticia 123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        for ruta in ('/api/market-question','/api/market-answer','/api/tender-offers','/api/tender-recommendation'):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self.request(ruta,{},cookie)[0],403)
