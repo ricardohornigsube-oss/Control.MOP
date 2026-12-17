@@ -1,0 +1,37 @@
+name: PostgreSQL - prueba aislada
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postgresql-pruebas.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  postgresql:
+    name: Validar PostgreSQL temporal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mop_qa
+          POSTGRES_PASSWORD: solo-prueba-sin-datos-reales
+          POSTGRES_DB: mop_qa
+        options: >-
+          --health-cmd "pg_isready -U mop_qa -d mop_qa"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Validar conexión y versión
+        run: docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "SELECT version();"
+      - name: Escribir y verificar datos ficticios
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "CREATE TABLE prueba_qa (id integer PRIMARY KEY, descripcion text NOT NULL); INSERT INTO prueba_qa VALUES (1, 'Proceso ficticio');"
+          resultado="$(docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -Atc "SELECT descripcion FROM prueba_qa WHERE id = 1;")"
+          test "$resultado" = "Proceso ficticio"
+          echo "Lectura y escritura verificadas con datos ficticios."
