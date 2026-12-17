@@ -4,6 +4,7 @@ import binascii
 import hashlib
 import json
 import sqlite3
+from dominio.permisos import permite
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -40,7 +41,7 @@ def consultar(handler, db):
 def registrar(handler, db, user, data):
     if handler.path not in ('/api/review-version','/api/review-observation','/api/review-attachment'):
         return False
-    if user['role'] not in ('admin','editor'):
+    if not permite(user['role'],'escritura'):
         handler.respond(403, {'error':'Permiso insuficiente'}); return True
     if handler.path == '/api/review-version':
         process_id=str(data.get('process_id','')).strip(); category=str(data.get('category','')).strip()

@@ -18,6 +18,8 @@ El servidor local incluye un límite básico de 30 intentos de acceso por origen
 
 Las pruebas automáticas no sustituyen pruebas de navegador, seguridad, concurrencia ni aceptación del MOP. No usar datos reales hasta resolver identidad, acceso, seguridad, respaldo, alojamiento y aprobación institucional.
 
+Los permisos existentes de desarrollo (`admin`, `editor`, `lector`) se centralizan en `aplicacion/dominio/permisos.py`: los roles y acciones desconocidos se deniegan. Esto no incorpora roles técnicos o jurídicos, permisos por expediente, identidad institucional ni segregación de funciones; se requiere diseño y aprobación del MOP.
+
 ## Comprobación de copias SQLite
 
 `PYTHONPATH=aplicacion python3 aplicacion/herramientas/inspeccionar_migracion.py ORIGEN COPIA` abre ambos archivos en modo lectura y compara conteos, sumas, integridad, claves foráneas y huellas del contenido de cada tabla conocida, incluidos los adjuntos binarios. La salida puede revelar metadatos y debe mantenerse privada. Usar únicamente copias autorizadas; esta herramienta no crea respaldos, no compara PostgreSQL ni IndexedDB y no sustituye una restauración probada. Las huellas no permiten inferir que la lógica de negocio o la interfaz sean equivalentes.

@@ -1,6 +1,7 @@
 """Rutas de consultas, ofertas y recomendaciones de desarrollo local."""
 import json
 import sqlite3
+from dominio.permisos import permite
 from datetime import date
 
 
@@ -30,7 +31,7 @@ def consultar(self, db):
 
 def registrar(self, db, user, data):
     if self.path == '/api/market-question':
-        if user['role'] not in ('admin','editor'): return responder(self, 403, {'error':'Permiso insuficiente'})
+        if not permite(user['role'],'escritura'): return responder(self, 403, {'error':'Permiso insuficiente'})
         try:
             process_id=str(data.get('process_id','')).strip();category=str(data.get('category','')).strip();question=str(data.get('question','')).strip();provider=str(data.get('provider','')).strip();question_date=str(data.get('question_date','')).strip()
             if category not in ('rfi','licitacion') or not question or not provider or len(question)>4000 or len(provider)>200: raise ValueError()
@@ -43,7 +44,7 @@ def registrar(self, db, user, data):
         except (ValueError,TypeError,sqlite3.IntegrityError):
             db.rollback();return responder(self, 400, {'error':'Consulta inválida'})
     if self.path == '/api/market-answer':
-        if user['role'] not in ('admin','editor'): return responder(self, 403, {'error':'Permiso insuficiente'})
+        if not permite(user['role'],'escritura'): return responder(self, 403, {'error':'Permiso insuficiente'})
         try:
             question_id=int(data['question_id']);answer=str(data.get('answer','')).strip();answered_by=str(data.get('answered_by','')).strip();answer_date=str(data.get('answer_date','')).strip()
             if not answer or not answered_by or len(answer)>4000 or len(answered_by)>200: raise ValueError()
@@ -58,7 +59,7 @@ def registrar(self, db, user, data):
         except (ValueError,KeyError,TypeError,sqlite3.IntegrityError):
             db.rollback();return responder(self, 400, {'error':'Respuesta inválida'})
     if self.path == '/api/tender-recommendation':
-        if user['role'] not in ('admin','editor'):
+        if not permite(user['role'],'escritura'):
             return responder(self, 403, {'error':'Permiso insuficiente'})
         try:
             process_id=str(data.get('process_id','')).strip(); offer_id=int(data['offer_id']); rationale=str(data.get('rationale','')).strip()
@@ -72,7 +73,7 @@ def registrar(self, db, user, data):
         except (ValueError,KeyError,TypeError,sqlite3.IntegrityError):
             db.rollback();return responder(self, 400, {'error':'Recomendación inválida'})
     if self.path == '/api/tender-offers':
-        if user['role'] not in ('admin','editor'):
+        if not permite(user['role'],'escritura'):
             return responder(self, 403, {'error':'Permiso insuficiente'})
         try:
             process_id=str(data.get('process_id','')).strip();provider=str(data.get('provider','')).strip()

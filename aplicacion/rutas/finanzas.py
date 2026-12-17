@@ -1,12 +1,13 @@
 """Registro financiero local; no ejecuta ni acredita pagos oficiales."""
 import json
 import sqlite3
+from dominio.permisos import permite
 
 
 def registrar_movimiento(handler, db, user, data):
     if handler.path != '/api/financial-movements':
         return False
-    if user['role'] not in ('admin','editor'):
+    if not permite(user['role'],'escritura'):
         handler.respond(403, {'error':'Permiso insuficiente'}); return True
     try:
         iid=int(data['installment_id']); kind=str(data['type']); value=int(data['amount']); reference=str(data['reference']).strip()

@@ -17,6 +17,7 @@ from dominio.revisiones import pending_local_reviews
 from dominio.finanzas import resumen_movimientos
 from dominio.cartera import filtrar_procesos, contar_etapas
 from dominio.credenciales import password_hash, verify
+from dominio.permisos import permite
 from dominio.integraciones import capacidades
 from dominio.limite_acceso import LimiteAcceso
 from dominio.libro_implementacion import validar_anotacion
@@ -117,11 +118,11 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/process-stages':
                 return self.respond(200, {'stages':list(PROCESS_STAGES)})
             if self.path == '/api/integraciones/capacidades':
-                if user['role'] != 'admin':
+                if not permite(user['role'],'administracion'):
                     return self.respond(403, {'error':'Solo administración puede consultar integraciones'})
                 return self.respond(200, capacidades())
             if self.path == '/api/backup':
-                if user['role'] != 'admin':
+                if not permite(user['role'],'administracion'):
                     return self.respond(403, {'error':'Solo administración puede descargar respaldos'})
                 # Copia coherente mediante SQLite: no modifica la base activa.
                 with tempfile.TemporaryDirectory(prefix='mop-backup-') as directory:
@@ -268,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             if rutas_revisiones.registrar(self, db, user, data): return
             if rutas_licitaciones.registrar(self, db, user, data): return
             if self.path == '/api/processes':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 fields = {k:str(data.get(k,'')).strip() for k in ('id','name','service_id','stage','responsible','rfi_id','tender_id','predecessor_id')}
                 if not all(fields[k] for k in ('id','name','service_id','stage')) or any(len(v)>200 for v in fields.values()):
@@ -296,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
                 except sqlite3.IntegrityError:
                     return self.respond(409, {'error':'ID duplicado o relación inválida'})
             if self.path == '/api/services':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 name=str(data.get('name','')).strip()
                 if not name or len(name)>200:
@@ -308,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                 except sqlite3.IntegrityError:
                     return self.respond(409, {'error':'El servicio ya existe'})
             if self.path == '/api/process-update':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 process_id=str(data.get('process_id','')).strip()
                 name=str(data.get('name','')).strip()
@@ -322,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'actualizar_datos_proceso',process_id,json.dumps({'anterior':dict(previous),'name':name,'responsible':responsible},ensure_ascii=False)))
                 return self.respond(200, {'ok':True})
             if self.path == '/api/process-years':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 process_id=str(data.get('process_id','')).strip()
                 try:
@@ -341,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError,TypeError,OverflowError):
                     db.rollback();return self.respond(400, {'error':'Año inválido: indique un valor entre 1900 y 2100 o déjelo vacío'})
             if self.path == '/api/process-rfi':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 process_id=str(data.get('process_id','')).strip(); rfi_id=str(data.get('rfi_id','')).strip()
                 if not process_id or not rfi_id or len(rfi_id)>200:
@@ -357,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'actualizar_id_rfi',process_id,json.dumps({'anterior':process['rfi_id'],'nuevo':rfi_id},ensure_ascii=False)))
                 return self.respond(200, {'ok':True})
             if self.path == '/api/process-tender':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 process_id=str(data.get('process_id','')).strip()
                 tender_id=str(data.get('tender_id','')).strip()
@@ -377,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'actualizar_id_licitacion',process_id,json.dumps({'anterior':process['tender_id'],'nuevo':tender_id},ensure_ascii=False)))
                 return self.respond(200, {'ok':True})
             if self.path == '/api/process-stage':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 process_id=str(data.get('process_id','')).strip()
                 new_stage=str(data.get('stage','')).strip()
@@ -406,7 +407,7 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'cambio_etapa',process_id,json.dumps({'anterior':process['stage'],'nueva':new_stage},ensure_ascii=False)))
                 return self.respond(200, {'ok':True})
             if self.path == '/api/contracts':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
                     process_id=str(data.get('process_id','')).strip(); reference=str(data.get('reference','')).strip(); provider=str(data.get('provider','')).strip()
@@ -430,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError,KeyError,TypeError,OverflowError,sqlite3.IntegrityError):
                     db.rollback(); return self.respond(400, {'error':'Contrato inválido, duplicado o proceso inexistente'})
             if self.path == '/api/contract-changes':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
                     cid=int(data['contract_id']); value=int(data['amount']); description=str(data['description']).strip(); status=str(data['status'])
@@ -446,7 +447,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError,KeyError,TypeError,OverflowError,sqlite3.IntegrityError):
                     db.rollback(); return self.respond(400, {'error':'Modificación inválida'})
             if self.path == '/api/contract-journal':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
                     cid,kind,subject,details,responsible,due,evidence=validar_anotacion(data)
@@ -459,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
                     db.rollback(); return self.respond(400, {'error':'Anotación inválida o contrato inexistente'})
             if rutas_finanzas.registrar_movimiento(self, db, user, data): return
             if self.path == '/api/records':
-                if user['role'] not in ('admin','editor'):
+                if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 fields={k:str(data.get(k,'')).strip() for k in ('process_id','category','kind','description','event_date','responsible','status')}
                 if fields['category'] not in ('rfi','licitacion','contrato','implementacion','continuidad') or not fields['process_id'] or not fields['kind'] or not fields['description'] or any(len(v)>2000 for v in fields.values()):
