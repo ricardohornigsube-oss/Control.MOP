@@ -25,9 +25,11 @@ def consultar(handler, db):
         attachment_id=handler.path.removeprefix('/api/review-attachment/')
         if not attachment_id.isdigit():
             handler.respond(400, {'error':'Archivo inválido'}); return True
-        attachment=db.execute('SELECT content,filename FROM review_attachments WHERE id=?',(int(attachment_id),)).fetchone()
+        attachment=db.execute('SELECT content,filename,sha256 FROM review_attachments WHERE id=?',(int(attachment_id),)).fetchone()
         if not attachment:
             handler.respond(404, {'error':'Archivo no encontrado'}); return True
+        if hashlib.sha256(attachment['content']).hexdigest() != attachment['sha256']:
+            handler.respond(409, {'error':'No se puede descargar: la integridad del archivo no coincide. Contacte a soporte.'}); return True
         suffix=Path(attachment['filename']).suffix.lower()
         handler.send_response(200)
         handler.send_header('Content-Type','application/octet-stream')
