@@ -80,6 +80,15 @@ try {
     await page.getByRole('button',{name:'Registrar revisión'}).click();
     await page.getByText(new RegExp('Revisor '+area+' · conforme · Conformidad ficticia')).waitFor();
   }
+
+  const estadoBases=page.locator('[aria-label="Estado orientativo de la última versión"]');
+  await estadoBases.getByText('Jurídica: Conformidad declarada',{exact:true}).waitFor();
+  await page.locator('input[name="description"]').fill('Bases modificadas QA');
+  await page.getByRole('button',{name:'Guardar versión'}).click();
+  await page.getByRole('heading',{name:'Versión 2 · Bases modificadas QA'}).waitFor();
+  await estadoBases.getByText('Contraparte técnica: Pendiente',{exact:true}).waitFor();
+  await estadoBases.getByText('Abastecimiento: Pendiente',{exact:true}).waitFor();
+  await estadoBases.getByText('Jurídica: Pendiente',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Contratos y pagos',exact:true}).click();
   await page.getByText('Crear contrato',{exact:true}).click();
   const contrato = page.locator('form').filter({hasText:'Crear contrato y cuotas'});
