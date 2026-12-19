@@ -40,3 +40,33 @@ class CarteraPostgres:
                    WHERE p.id = %s""",
                 (proceso_id,),
             ).fetchone()
+
+    def crear_proceso(self, servicio_id, proceso_id, nombre, etapa):
+        """Vincula un proceso nuevo a un servicio existente en una transacción."""
+        if not isinstance(servicio_id, int) or isinstance(servicio_id, bool) or servicio_id < 1:
+            raise ValueError("Se requiere un servicio válido")
+        if any(not isinstance(valor, str) or not valor.strip() for valor in (proceso_id, nombre, etapa)):
+            raise ValueError("Identificador, nombre y etapa son obligatorios")
+        with psycopg.connect(self.dsn, row_factory=dict_row) as db:
+            servicio = db.execute(
+                "SELECT id FROM services WHERE id = %s FOR KEY SHARE", (servicio_id,)
+            ).fetchone()
+            if servicio is None:
+                raise ValueError("El servicio no existe")
+            return db.execute(
+                """INSERT INTO processes(id, service_id, name, stage)
+                   VALUES (%s, %s, %s, %s)
+                   RETURNING id, service_id, name, stage""",
+                (proceso_id.strip(), servicio_id, nombre.strip(), etapa.strip()),
+            ).fetchone()
+
+    def listar_procesos_servicio(self, servicio_id):
+        """No mezcla expedientes de servicios diferentes."""
+        if not isinstance(servicio_id, int) or isinstance(servicio_id, bool) or servicio_id < 1:
+            raise ValueError("Se requiere un servicio válido")
+        with psycopg.connect(self.dsn, row_factory=dict_row) as db:
+            return db.execute(
+                """SELECT id, service_id, name, stage FROM processes
+                   WHERE service_id = %s ORDER BY name, id""",
+                (servicio_id,),
+            ).fetchall()
