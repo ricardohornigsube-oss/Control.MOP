@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'frontend_modular/**'
+      - 'aplicacion/**'
       - 'vista_referencia/**'
       - '.github/workflows/navegacion-react.yml'
   pull_request:
