@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from dominio.continuidad import continuity
 from dominio.revisiones import pending_local_reviews
-from dominio.finanzas import resumen_movimientos
+from dominio.finanzas import resumen_movimientos, monto_entero
 from dominio.cartera import filtrar_procesos, contar_etapas
 from dominio.credenciales import password_hash, verify
 from dominio.permisos import permite
@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     process_id=str(data.get('process_id','')).strip(); reference=str(data.get('reference','')).strip(); provider=str(data.get('provider','')).strip()
                     start=date.fromisoformat(str(data.get('start_date','')))
-                    months=int(data['months']); total=int(data['initial_amount'])
+                    months=int(data['months']); total=monto_entero(data['initial_amount'])
                     end_text=str(data.get('end_date','')).strip(); end=date.fromisoformat(end_text) if end_text else None
                     recurring=str(data.get('recurring','no'))=='si'; lead=int(data.get('lead_months', 12))
                     if (end and end<start) or not 0<=lead<=120: raise ValueError()
@@ -434,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
                 try:
-                    cid=int(data['contract_id']); value=int(data['amount']); description=str(data['description']).strip(); status=str(data['status'])
+                    cid=int(data['contract_id']); value=monto_entero(data['amount']); description=str(data['description']).strip(); status=str(data['status'])
                     if not description or len(description)>2000 or status not in ('propuesta','aprobada') or abs(value)>10**15: raise ValueError()
                     db.execute('BEGIN IMMEDIATE')
                     c=db.execute('SELECT * FROM contracts WHERE id=?',(cid,)).fetchone()
