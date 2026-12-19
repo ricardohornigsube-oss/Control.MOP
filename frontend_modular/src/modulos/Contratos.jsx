@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {consultar,guardar} from '../servicios/api.js';
 import Estado from '../componentes/Estado.jsx';
 import LibroImplementacion from './LibroImplementacion.jsx';
@@ -6,10 +6,23 @@ import MovimientosCuota from './MovimientosCuota.jsx';
 const dinero=n=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n);
 
 function Movimiento({cuota,actualizar}){
-  const [tipo,setTipo]=useState('factura'),[error,setError]=useState('');
+  const [tipo,setTipo]=useState('factura'),[error,setError]=useState(''),[guardando,setGuardando]=useState(false);
+  const envioEnCurso=useRef(false);
   const fuentes=cuota.movements.filter(m=>m.type===(tipo==='reverso'?'pago':'factura'));
-  async function enviar(e){e.preventDefault();const form=e.currentTarget;try{await guardar('/api/financial-movements',{...Object.fromEntries(new FormData(form)),installment_id:cuota.id});form.reset();setTipo('factura');setError('');await actualizar()}catch(err){setError(err.message)}}
-  return <form onSubmit={enviar}><label>Tipo <select name="type" value={tipo} onChange={e=>setTipo(e.target.value)}><option value="factura">Factura</option><option value="nota_credito">Nota de crédito</option><option value="pago">Pago</option><option value="reverso">Reverso</option></select></label>{tipo!=='factura'&&<label>Documento de origen <select name="source_id" required defaultValue=""><option value="">Selecciona un documento</option>{fuentes.map(m=><option key={m.id} value={m.id}>{m.reference} · {dinero(m.amount)}</option>)}</select></label>}<label>Monto CLP <input name="amount" type="number" min="1" step="1" required/></label><label>Folio o referencia <input name="reference" required maxLength={200}/></label><button>Registrar movimiento</button>{error&&<Estado mensaje={error} error/>}</form>;
+  async function enviar(e){
+    e.preventDefault();
+    if(envioEnCurso.current)return;
+    envioEnCurso.current=true;setGuardando(true);setError('');
+    const form=e.currentTarget;
+    let registrado=false;
+    try{
+      await guardar('/api/financial-movements',{...Object.fromEntries(new FormData(form)),installment_id:cuota.id});
+      registrado=true;form.reset();setTipo('factura');
+      await actualizar();
+    }catch(err){setError(registrado?'Movimiento guardado, pero no se pudo actualizar la vista. Recarga antes de volver a registrar.':err.message)}
+    finally{envioEnCurso.current=false;setGuardando(false)}
+  }
+  return <form onSubmit={enviar}><label>Tipo <select name="type" value={tipo} onChange={e=>setTipo(e.target.value)}><option value="factura">Factura</option><option value="nota_credito">Nota de crédito</option><option value="pago">Pago</option><option value="reverso">Reverso</option></select></label>{tipo!=='factura'&&<label>Documento de origen <select name="source_id" required defaultValue=""><option value="">Selecciona un documento</option>{fuentes.map(m=><option key={m.id} value={m.id}>{m.reference} · {dinero(m.amount)}</option>)}</select></label>}<label>Monto CLP <input name="amount" type="number" min="1" step="1" required/></label><label>Folio o referencia <input name="reference" required maxLength={200}/></label><button disabled={guardando}>{guardando?'Guardando…':'Registrar movimiento'}</button>{error&&<Estado mensaje={error} error/>}</form>;
 }
 
 export default function Contratos({proceso,rol}){
