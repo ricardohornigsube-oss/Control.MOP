@@ -436,4 +436,25 @@ class TestLocal(unittest.TestCase):
         self.assertEqual(data['processes'],1000)
         self.assertEqual(data['contracts'],0)
 
+
+    def test_zzzzzzzzzzzz_montos_decimales_rechazados(self):
+        _,_,headers=self.request('POST','/api/login',{'username':'editor','password':'clave-prueba-123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        _,servicio,_=self.request('POST','/api/services',{'name':'Servicio QA monto exacto'},cookie)
+        proceso={'id':'QA-MONTO-EXACTO','name':'Proceso QA','service_id':servicio['id'],'stage':'Idea / necesidad','tender_id':'LIC-MONTO-QA'}
+        self.assertEqual(self.request('POST','/api/processes',proceso,cookie)[0],201)
+        contrato={'process_id':proceso['id'],'reference':'CT-QA','start_date':'2026-01-01','months':1,'initial_amount':100.9}
+        self.assertEqual(self.request('POST','/api/contracts',contrato,cookie)[0],400)
+        self.assertEqual(self.request('GET','/api/contracts?process='+proceso['id'],cookie=cookie)[1]['contracts'],[])
+        contrato['initial_amount']=100
+        self.assertEqual(self.request('POST','/api/contracts',contrato,cookie)[0],201)
+        creado=self.request('GET','/api/contracts?process='+proceso['id'],cookie=cookie)[1]['contracts'][0]
+        movimiento={'installment_id':creado['installments'][0]['id'],'type':'factura','amount':10.9,'reference':'F-QA'}
+        self.assertEqual(self.request('POST','/api/financial-movements',movimiento,cookie)[0],400)
+        cambio={'contract_id':creado['id'],'description':'Cambio QA','status':'aprobada','amount':-1.5}
+        self.assertEqual(self.request('POST','/api/contract-changes',cambio,cookie)[0],400)
+        final=self.request('GET','/api/contracts?process='+proceso['id'],cookie=cookie)[1]['contracts'][0]
+        self.assertEqual(final['current_amount'],100)
+        self.assertEqual(final['installments'][0]['movements'],[])
+
 if __name__=='__main__': unittest.main()
