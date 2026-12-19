@@ -60,3 +60,6 @@ jobs:
           echo "No se pudo iniciar el servidor de prueba"; exit 1
       - name: Validar React conectado al servidor
         run: node pruebas/integracion-servidor.e2e.js
+
+      - name: Comprobar página pública en sesión aislada
+        run: node pruebas/publicada.e2e.js
