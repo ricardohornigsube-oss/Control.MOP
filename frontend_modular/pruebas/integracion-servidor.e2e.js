@@ -64,6 +64,10 @@ try {
   await page.locator('input[name="comment"]').fill('Revisión QA');
   await page.getByRole('button',{name:'Registrar revisión'}).click();
   await page.getByText(/Revisor ficticio · conforme · Revisión QA/).waitFor();
+  const revisionRfi=page.locator('li').filter({hasText:'Revisor ficticio · conforme · Revisión QA'});
+  await revisionRfi.getByText(/cuenta que registró: admin/i).waitFor();
+  assert.match(await revisionRfi.textContent(),/Fecha del servidor: \\d{4}-\\d{2}-\\d{2}/);
+
 
   await page.getByRole('button',{name:'Licitación',exact:true}).click();
   await page.getByText('Registrar versión',{exact:true}).click();
