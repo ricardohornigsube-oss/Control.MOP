@@ -77,6 +77,23 @@ try {
   await movimiento.locator('[name="reference"]').fill('FACT-QA-1');
   await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
   await page.getByText('Ver movimientos de cuota 1 (1)',{exact:true}).waitFor();
+  await movimiento.locator('[name="type"]').selectOption('pago');
+  await movimiento.locator('[name="source_id"]').selectOption({index:1});
+  await movimiento.locator('[name="amount"]').fill('60000');
+  await movimiento.locator('[name="reference"]').fill('PAGO-QA-1');
+  await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
+  await page.getByText('Ver movimientos de cuota 1 (2)',{exact:true}).waitFor();
+  await movimiento.locator('[name="type"]').selectOption('reverso');
+  await movimiento.locator('[name="source_id"]').selectOption({index:1});
+  await movimiento.locator('[name="amount"]').fill('10000');
+  await movimiento.locator('[name="reference"]').fill('REV-QA-1');
+  await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
+  await page.getByText('Ver movimientos de cuota 1 (3)',{exact:true}).waitFor();
+  const cuotaUno = page.getByRole('row').filter({hasText:'1 · 2026-01-01'});
+  await cuotaUno.waitFor();
+  const celdas = await cuotaUno.locator('td').allTextContents();
+  assert.deepEqual(celdas.slice(1).map(t=>t.replace(/\s/g,'')), ['$100.000','$100.000','$50.000','$50.000']);
+
   await page.getByRole('button',{name:'Volver a la cartera',exact:true}).click();
   await page.getByRole('row').filter({hasText:'QA-INTEGRADO-01'}).waitFor();
   assert.deepEqual(errores,[]);
