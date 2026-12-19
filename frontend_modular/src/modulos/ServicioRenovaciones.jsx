@@ -5,7 +5,7 @@ import Estado from '../componentes/Estado.jsx';
 
 export default function ServicioRenovaciones({proceso,abrir}) {
   const [procesos,setProcesos]=useState(null),[error,setError]=useState('');
-  useEffect(()=>{let activo=true;consultar('/api/processes').then(r=>{if(activo)setProcesos(r.processes)}).catch(e=>{if(activo)setError(e.message)});return()=>{activo=false}},[proceso.id]);
+  useEffect(()=>{let activo=true;setProcesos(null);setError('');consultar('/api/processes').then(r=>{if(activo)setProcesos(r.processes)}).catch(e=>{if(activo)setError(e.message)});return()=>{activo=false}},[proceso.id]);
   const relacionados=procesosDelServicio(procesos,proceso);
   return <section aria-label="Procesos del mismo servicio"><h3>Servicio y renovaciones</h3>
     <p>{proceso.service||'Servicio'}: cada proceso mantiene sus propios documentos, contratos y pagos. Registrar un sucesor no garantiza continuidad efectiva.</p>
