@@ -3,6 +3,7 @@
 No conecta el servidor ni está aprobada para datos reales. Carga la copia completa
 en memoria y NO migra sesiones. El destino debe estar vacío.
 """
+import hashlib
 import sqlite3
 from pathlib import Path
 
@@ -39,6 +40,33 @@ def migrar_copia_aislada(ruta_origen, dsn):
             raise ValueError('La copia SQLite no supera la verificación de integridad')
         if origen.execute('PRAGMA foreign_key_check').fetchone():
             raise ValueError('La copia SQLite contiene relaciones inválidas')
+        for contenido, huella in origen.execute('SELECT content,sha256 FROM review_attachments'):
+            if not isinstance(contenido, bytes) or not isinstance(huella, str) or hashlib.sha256(contenido).hexdigest() != huella.lower():
+                raise ValueError('La huella de un documento no coincide con su contenido')
+        referencia_invalida = origen.execute("""
+            SELECT 1 FROM financial_movements m
+            LEFT JOIN financial_movements origen ON origen.id=m.source_id
+            WHERE (m.type='factura' AND m.source_id IS NOT NULL)
+               OR (m.type<>'factura' AND
+                   (origen.id IS NULL OR origen.installment_id<>m.installment_id
+                    OR origen.type<>CASE WHEN m.type='reverso' THEN 'pago' ELSE 'factura' END))
+            LIMIT 1
+        """).fetchone()
+        if referencia_invalida:
+            raise ValueError('Existe un movimiento con documento de origen inválido')
+        exceso_factura = origen.execute("""
+            SELECT 1 FROM financial_movements f WHERE f.type='factura' AND
+              COALESCE((SELECT SUM(c.amount) FROM financial_movements c WHERE c.source_id=f.id AND c.type='nota_credito'),0)
+              + COALESCE((SELECT SUM(p.amount) FROM financial_movements p WHERE p.source_id=f.id AND p.type='pago'),0)
+              - COALESCE((SELECT SUM(r.amount) FROM financial_movements r JOIN financial_movements p ON p.id=r.source_id
+                          WHERE p.source_id=f.id AND p.type='pago' AND r.type='reverso'),0) > f.amount LIMIT 1
+        """).fetchone()
+        exceso_reverso = origen.execute("""
+            SELECT 1 FROM financial_movements p WHERE p.type='pago' AND
+              COALESCE((SELECT SUM(r.amount) FROM financial_movements r WHERE r.source_id=p.id AND r.type='reverso'),0) > p.amount LIMIT 1
+        """).fetchone()
+        if exceso_factura or exceso_reverso:
+            raise ValueError('Los movimientos superan el saldo del documento de origen')
         datos = {}
         for tabla in TABLAS:
             columnas = [r[1] for r in origen.execute('PRAGMA table_info("' + tabla + '")')]
