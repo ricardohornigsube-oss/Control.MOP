@@ -72,7 +72,7 @@ try {
   await page.getByText('Contrato y cuotas registrados.',{exact:true}).waitFor();
   await page.getByRole('heading',{name:'CT-INT-QA · Proveedor ficticio'}).waitFor();
   await page.getByText('Registrar movimiento en cuota 1',{exact:true}).click();
-  const movimiento = page.locator('form').filter({hasText:'Registrar movimiento'});
+  const movimiento = page.locator('details').filter({has:page.getByText('Registrar movimiento en cuota 1',{exact:true})}).locator('form');
   await movimiento.locator('[name="amount"]').fill('100000');
   await movimiento.locator('[name="reference"]').fill('FACT-QA-1');
   await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
