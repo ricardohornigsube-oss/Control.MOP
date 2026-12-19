@@ -1,0 +1,47 @@
+name: Navegación React en navegador
+
+on:
+  push:
+    paths:
+      - 'frontend_modular/**'
+      - 'vista_referencia/**'
+      - '.github/workflows/navegacion-react.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  navegacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend_modular
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.15.9'
+      - name: Instalar dependencias de aplicación
+        run: pnpm install --frozen-lockfile
+      - name: Instalar navegador de prueba
+        run: |
+          pnpm add --no-save playwright@1.55.0
+          pnpm exec playwright install --with-deps chromium
+      - name: Iniciar vista React aislada
+        env:
+          VITE_GITHUB_PREVIEW: 'true'
+        run: |
+          pnpm exec vite --host 127.0.0.1 --port 4173 > /tmp/mop-vite-qa.log 2>&1 &
+          for intento in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/Control.MOP/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "No se pudo iniciar la vista de prueba"; exit 1
+      - name: Validar navegación en escritorio y móvil
+        run: node pruebas/navegacion.e2e.js
