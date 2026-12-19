@@ -24,3 +24,10 @@ test('rechaza la nota cuando falta el proceso',async()=>{
   const factory={open(){const solicitud={};queueMicrotask(()=>{solicitud.result={close(){},transaction(){const tx={abort(){queueMicrotask(()=>tx.onabort())},objectStore(nombre){if(nombre==='records')return {add(){inserciones++}};return {get(){const q={};queueMicrotask(()=>{q.result=undefined;q.onsuccess()});return q}}}};return tx}};solicitud.onsuccess()});return solicitud}};
   await assert.rejects(agregarNotaLocal('A',{type:'Acuerdo de proyecto',detail:'Acta'},factory,()=> 'id'),/ya no existe/);assert.equal(inserciones,0);
 });
+
+test('valida fechas reales y años bisiestos',()=>{
+  const nota={type:'Hito de implementación',detail:'Prueba'};
+  assert.equal(validarNota('A',{...nota,date:'2028-02-29'}).date,'2028-02-29');
+  for(const date of ['2026-02-29','2026-02-30','2026-13-01','2026-00-10','2026-1-01'])
+    assert.throws(()=>validarNota('A',{...nota,date}),/fecha no es válida/i);
+});
