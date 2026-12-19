@@ -64,6 +64,21 @@ try {
   await page.locator('input[name="comment"]').fill('Revisión QA');
   await page.getByRole('button',{name:'Registrar revisión'}).click();
   await page.getByText(/Revisor ficticio · conforme · Revisión QA/).waitFor();
+
+  await page.getByRole('button',{name:'Licitación',exact:true}).click();
+  await page.getByText('Registrar versión',{exact:true}).click();
+  await page.locator('input[name="description"]').fill('Bases ficticias QA');
+  await page.getByRole('button',{name:'Guardar versión'}).click();
+  await page.getByRole('heading',{name:'Versión 1 · Bases ficticias QA'}).waitFor();
+  await page.getByText('Agregar revisión',{exact:true}).click();
+  for (const area of ['Tecnica','Abastecimiento','Juridica']) {
+    await page.locator('select[name="area"]').selectOption(area);
+    await page.locator('input[name="reviewer"]').fill('Revisor '+area);
+    await page.locator('select[name="decision"]').selectOption('conforme');
+    await page.locator('input[name="comment"]').fill('Conformidad ficticia '+area);
+    await page.getByRole('button',{name:'Registrar revisión'}).click();
+    await page.getByText(new RegExp('Revisor '+area+' · conforme · Conformidad ficticia')).waitFor();
+  }
   await page.getByRole('button',{name:'Contratos y pagos',exact:true}).click();
   await page.getByText('Crear contrato',{exact:true}).click();
   const contrato = page.locator('form').filter({hasText:'Crear contrato y cuotas'});
@@ -85,6 +100,12 @@ try {
   await page.getByText('Contrato y cuotas registrados.',{exact:true}).waitFor();
   assert.equal(enviosContrato,1,'Un doble envío no debe crear solicitudes simultáneas');
   await page.getByRole('heading',{name:'CT-INT-QA · Proveedor ficticio'}).waitFor();
+  await page.getByText('Agregar anotación',{exact:true}).click();
+  const libro=page.locator('section[aria-label="Libro de implementación de CT-INT-QA"]');
+  await libro.locator('[name="subject"]').fill('Hito ficticio QA');
+  await libro.locator('[name="details"]').fill('Implementación completada en entorno de prueba');
+  await libro.getByRole('button',{name:'Guardar anotación'}).click();
+  await libro.getByText('Hito ficticio QA',{exact:true}).waitFor();
   await page.getByText('Registrar movimiento en cuota 1',{exact:true}).click();
   const movimiento = page.locator('details').filter({has:page.getByText('Registrar movimiento en cuota 1',{exact:true})}).locator('form');
   await movimiento.locator('[name="amount"]').fill('100000');
