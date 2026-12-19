@@ -1,4 +1,5 @@
 import json
+import base64
 import tempfile
 import threading
 import unittest
@@ -70,3 +71,24 @@ class IntegracionesTest(unittest.TestCase):
         self.assertEqual(status,409)
         with server.connect() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM processes WHERE id='QA-REVERSO'").fetchone()[0],0)
+
+    def test_descarga_rechaza_documento_alterado(self):
+        _,_,headers=self.request('/api/login',{'username':'admin-qa','password':'clave ficticia 123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        _,servicio,_=self.request('/api/services',{'name':'Servicio documental QA'},cookie)
+        proceso={'id':'QA-DOC','name':'Proceso ficticio','service_id':servicio['id'],'stage':'Idea / necesidad'}
+        self.assertEqual(self.request('/api/processes',proceso,cookie)[0],201)
+        estado,version,_=self.request('/api/review-version',{'process_id':'QA-DOC','category':'rfi','description':'Versión QA'},cookie)
+        self.assertEqual(estado,201)
+        datos={'version_id':version['id'],'filename':'qa.txt','content':base64.b64encode(b'documento ficticio').decode()}
+        estado,adjunto,_=self.request('/api/review-attachment',datos,cookie)
+        self.assertEqual(estado,201)
+        ruta='/api/review-attachment/'+str(adjunto['id'])
+        consulta=Request(self.url+ruta,headers={'Cookie':cookie})
+        with urlopen(consulta) as respuesta:
+            self.assertEqual(respuesta.read(),b'documento ficticio')
+        with server.connect() as db:
+            db.execute('UPDATE review_attachments SET content=? WHERE id=?',(b'contenido alterado',adjunto['id']))
+        estado,cuerpo,_=self.request(ruta,cookie=cookie)
+        self.assertEqual(estado,409)
+        self.assertIn('integridad',cuerpo['error'])
