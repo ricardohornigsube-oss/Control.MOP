@@ -26,6 +26,7 @@ from base_datos.inicializacion import inicializar_sqlite
 from rutas import revisiones as rutas_revisiones
 from rutas import finanzas as rutas_finanzas
 from rutas import licitaciones as rutas_licitaciones
+from rutas import servicios as rutas_servicios
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -140,9 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Cache-Control','no-store')
                 self.send_header('X-Content-Type-Options','nosniff')
                 self.end_headers(); self.wfile.write(content); return
-            if self.path == '/api/services':
-                rows=db.execute('SELECT id,name FROM services ORDER BY name COLLATE NOCASE').fetchall()
-                return self.respond(200, {'services':[dict(x) for x in rows]})
+            if rutas_servicios.consultar(self, db): return
             if self.path == '/api/dashboard' or self.path.startswith('/api/dashboard?'):
                 from urllib.parse import parse_qs,urlsplit
                 params=parse_qs(urlsplit(self.path).query); value=lambda key:params.get(key,[''])[0].strip()
@@ -296,18 +295,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(201, {'ok':True})
                 except sqlite3.IntegrityError:
                     return self.respond(409, {'error':'ID duplicado o relación inválida'})
-            if self.path == '/api/services':
-                if not permite(user['role'],'escritura'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                name=str(data.get('name','')).strip()
-                if not name or len(name)>200:
-                    return self.respond(400, {'error':'Indique un nombre de servicio válido'})
-                try:
-                    cursor=db.execute('INSERT INTO services(name) VALUES(?)',(name,))
-                    db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'crear_servicio',str(cursor.lastrowid),json.dumps({'name':name},ensure_ascii=False)))
-                    return self.respond(201, {'id':cursor.lastrowid,'name':name})
-                except sqlite3.IntegrityError:
-                    return self.respond(409, {'error':'El servicio ya existe'})
+            if rutas_servicios.registrar(self, db, user, data): return
             if self.path == '/api/process-update':
                 if not permite(user['role'],'escritura'):
                     return self.respond(403, {'error':'Permiso insuficiente'})
