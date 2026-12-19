@@ -16,6 +16,12 @@ try {
       await page.locator('#nav button').filter({hasText:vista}).click();
       assert.equal(await page.locator('#title').textContent(),vista);
     }
+    await page.locator('#nav button').filter({hasText:'Inicio'}).click();
+    await page.locator('button[data-act="new"]').first().click();
+    await page.getByText('Planificación inicial · opcional',{exact:true}).click();
+    await page.locator('#processform [name="needObjective"]').waitFor({state:'visible'});
+    await page.locator('#processform [name="pacReference"]').waitFor({state:'visible'});
+    await page.locator('#processform').getByRole('button',{name:'Cancelar'}).click();
     assert.deepEqual(errores,[],'La página principal no debe lanzar excepciones en la navegación');
     await context.close();
   }
