@@ -1,0 +1,76 @@
+name: Actualizar vista React de referencia
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'frontend_modular/**'
+      - '.github/workflows/publicar-react.yml'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publicar-react-referencia
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Obtener código fuente
+        uses: actions/checkout@v4
+        with:
+          path: fuente
+          persist-credentials: false
+      - name: Obtener sitio existente sin reemplazarlo
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: sitio
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.15.9'
+      - name: Probar y compilar la vista pública parcial
+        working-directory: fuente/frontend_modular
+        env:
+          VITE_GITHUB_PREVIEW: 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          node --test src/servicios/*.test.js
+          pnpm run build
+      - name: Actualizar únicamente React y sus archivos generados
+        working-directory: sitio
+        run: |
+          mkdir -p assets
+          cp -n ../fuente/frontend_modular/dist/assets/* assets/
+          cp ../fuente/frontend_modular/dist/index.html react.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add react.html assets/
+          if git diff --cached --quiet; then
+            echo "La vista React ya está actualizada."
+            exit 0
+          fi
+          git commit -m "Actualizar vista React parcial"
+          git push origin HEAD:gh-pages
+      - name: Solicitar reconstrucción de GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          resultado=$(curl -sS -o /tmp/pages-build-response.json -w '%{http_code}' \
+            -X POST -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$REPO_NAME/pages/builds")
+          if [ "$resultado" != "201" ]; then
+            echo "GitHub no confirmó la reconstrucción de Pages (HTTP $resultado)."
+            exit 1
+          fi
+          echo "Reconstrucción solicitada."
