@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {consultar,guardar} from '../servicios/api.js';
 import Estado from '../componentes/Estado.jsx';
+import {resumenRevisiones} from '../servicios/resumenRevisiones.js';
 
 function Revision({version,actualizar}){
   const [error,setError]=useState('');
@@ -20,7 +21,14 @@ export default function Revisiones({proceso,rol,categoriaFija}){
   useEffect(()=>{let activo=true;setVersiones(null);consultar('/api/reviews?process='+encodeURIComponent(proceso.id)).then(data=>{if(activo)setVersiones(data.versions)}).catch(err=>{if(activo)setError(err.message)});return()=>{activo=false}},[proceso.id]);
   async function crear(e){e.preventDefault();const form=e.currentTarget;try{await guardar('/api/review-version',{...Object.fromEntries(new FormData(form)),process_id:proceso.id,category:categoria});form.reset();setError('');setMensaje('Versión registrada.');await cargar()}catch(err){setError(err.message)}}
   const visibles=(versiones||[]).filter(v=>v.category===categoria);
+  const resumen=versiones?resumenRevisiones(versiones,categoria):null;
+  const etiquetas={pendiente:'Pendiente',conforme:'Conformidad declarada',observacion:'Observación',rechazo:'Rechazo'};
   return <section><h3>Documentos y revisiones · {categoria==='rfi'?'RFI':'Licitación'}</h3><p>Control local de prueba. Una conformidad declarada no constituye aprobación ni firma institucional.</p>{!categoriaFija&&<label>Etapa <select value={categoria} onChange={e=>{setCategoria(e.target.value);setMensaje('')}}><option value="rfi">RFI</option><option value="licitacion">Licitación</option></select></label>}{mensaje&&<Estado mensaje={mensaje}/>} {error&&<Estado mensaje={error} error/>}
+    {resumen&&<div className="panel" aria-label="Estado orientativo de la última versión">
+      <h4>{resumen.version===null?'Sin versión registrada':'Última versión: '+resumen.version}</h4>
+      <p>Seguimiento de prueba: solo considera la última decisión registrada por área para esta versión. No acredita facultades ni aprobación oficial.</p>
+      <ul>{resumen.controles.map(a=><li key={a.codigo}>{a.nombre}: {etiquetas[a.decision]||'Estado no reconocido'}</li>)}</ul>
+    </div>}
     {!versiones&&!error?<Estado mensaje="Cargando versiones…"/>:visibles.length?visibles.map(v=><article key={v.id}><h4>Versión {v.version} · {v.description}</h4><p>Referencia: {v.reference||'Sin referencia'} · Registrada por {v.author}</p><h5>Archivos</h5>{v.attachments.length?<ul>{v.attachments.map(a=><li key={a.id}><a href={'/api/review-attachment/'+a.id} download={a.filename}>{a.filename}</a></li>)}</ul>:<p>Sin archivos adjuntos.</p>}{rol!=='lector'&&<details><summary>Adjuntar documento</summary><Adjuntar version={v} actualizar={cargar}/></details>}<h5>Revisiones</h5>{v.observations.length?<ul>{v.observations.map(o=><li key={o.id}>{o.area} · {o.reviewer} · {o.decision} · {o.comment}</li>)}</ul>:<p>Sin revisiones registradas.</p>}{rol!=='lector'&&<details><summary>Agregar revisión</summary><Revision version={v} actualizar={cargar}/></details>}</article>):<p>Sin versiones registradas en esta etapa.</p>}
     {rol!=='lector'&&<details><summary>Registrar versión</summary><form onSubmit={crear}><label>Descripción <input name="description" required maxLength={1000}/></label><label>Referencia documental (opcional) <input name="reference" maxLength={500}/></label><button>Guardar versión</button></form></details>}
     <p>Los archivos se almacenan localmente en la base de desarrollo; este repositorio no está homologado para información institucional.</p>
