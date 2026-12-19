@@ -49,7 +49,7 @@ try {
   await page.reload({waitUntil:'networkidle'});
   await page.locator('aside[aria-label="Navegación"]').getByRole('button', {name:'Cartera', exact:true}).click();
   await page.getByRole('row').filter({hasText:'QA-FIBRA'}).waitFor();
-  await page.getByLabel('Servicio', {exact:true}).selectOption('Fibra QA');
+  await page.locator('select[name="servicio"]').selectOption('Fibra QA');
   assert.equal(await page.getByRole('row').filter({hasText:'QA-FIBRA'}).count(), 1);
   assert.equal(await page.getByRole('row').filter({hasText:'QA-LICENCIAS'}).count(), 0);
   await page.getByRole('row').filter({hasText:'QA-FIBRA'}).getByRole('button', {name:'Abrir'}).click();
