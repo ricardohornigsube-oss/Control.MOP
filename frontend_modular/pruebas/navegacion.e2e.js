@@ -13,9 +13,9 @@ try {
     assert.equal(response.status(), 200, 'La aplicación debe abrir');
     await page.getByRole('heading', {name: 'Centro de control'}).waitFor();
     for (const vista of ['Cartera', 'Tablero por etapas', 'Finanzas', 'Reportes', 'Configuración y respaldo', 'Inicio']) {
-      await page.getByRole('navigation', {name: 'Navegación'}).getByRole('button', {name: vista, exact: true}).click();
+      await page.locator('aside[aria-label="Navegación"]').getByRole('button', {name: vista, exact: true}).click();
       await page.getByRole('heading', {level: 1, name: vista, exact: true}).waitFor();
-      assert.equal(await page.getByRole('navigation', {name: 'Navegación'}).getByRole('button', {name: vista, exact: true}).getAttribute('aria-current'), 'page');
+      assert.equal(await page.locator('aside[aria-label="Navegación"]').getByRole('button', {name: vista, exact: true}).getAttribute('aria-current'), 'page');
     }
     assert.deepEqual(errores, [], 'La navegación no debe producir excepciones JavaScript');
     await context.close();
