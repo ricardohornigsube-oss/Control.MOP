@@ -128,3 +128,20 @@ ALTER TABLE contracts ALTER COLUMN initial_amount TYPE BIGINT;
 ALTER TABLE contract_changes ALTER COLUMN amount TYPE BIGINT;
 ALTER TABLE installments ALTER COLUMN planned_amount TYPE BIGINT;
 ALTER TABLE financial_movements ALTER COLUMN amount TYPE BIGINT;
+
+-- En pruebas, una renovación solo puede apuntar a un proceso del mismo servicio.
+-- La clave compuesta impide también cambiar de servicio si rompería esa relación.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                WHERE conname = 'uq_processes_id_service'
+                AND conrelid = 'processes'::regclass) THEN
+   ALTER TABLE processes ADD CONSTRAINT uq_processes_id_service UNIQUE (id, service_id);
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                WHERE conname = 'fk_predecessor_same_service'
+                AND conrelid = 'processes'::regclass) THEN
+   ALTER TABLE processes ADD CONSTRAINT fk_predecessor_same_service
+     FOREIGN KEY (predecessor_id, service_id) REFERENCES processes (id, service_id);
+ END IF;
+END $$;
