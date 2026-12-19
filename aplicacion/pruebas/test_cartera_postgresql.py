@@ -57,3 +57,36 @@ class CarteraPostgresTest(unittest.TestCase):
             self.repo.crear_proceso(2147483647, "QA-" + self.sufijo, "Sin servicio", "Idea")
         with self.assertRaises(ValueError):
             self.repo.listar_procesos_servicio(True)
+
+    def test_montos_altos_en_contrato_cuota_y_movimiento(self):
+        creado = self.repo.crear_servicio_y_proceso(
+            "Servicio montos " + self.sufijo, "MONTO-" + self.sufijo, "Contrato ficticio", "Idea"
+        )
+        monto = 10_000_000_000
+        with self.psycopg.connect(self.dsn) as db:
+            usuario = db.execute(
+                "INSERT INTO users(username,password_hash,role) VALUES (%s,%s,%s) RETURNING id",
+                ("qa-" + self.sufijo, "hash-ficticio", "editor"),
+            ).fetchone()[0]
+            contrato = db.execute(
+                """INSERT INTO contracts(process_id,reference,start_date,months,initial_amount,created_by)
+                   VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                (creado["proceso"]["id"], "C-" + self.sufijo, "2026-01-01", 12, monto, usuario),
+            ).fetchone()[0]
+            cuota = db.execute(
+                """INSERT INTO installments(contract_id,installment_number,due_date,planned_amount)
+                   VALUES (%s,%s,%s,%s) RETURNING id""",
+                (contrato, 1, "2026-02-01", monto),
+            ).fetchone()[0]
+            db.execute(
+                """INSERT INTO financial_movements(installment_id,type,amount,reference,created_by)
+                   VALUES (%s,%s,%s,%s,%s)""",
+                (cuota, "factura", monto, "FA-QA", usuario),
+            )
+            resultado = db.execute(
+                """SELECT c.initial_amount,i.planned_amount,f.amount
+                   FROM contracts c JOIN installments i ON i.contract_id=c.id
+                   JOIN financial_movements f ON f.installment_id=i.id
+                   WHERE c.id=%s""", (contrato,)
+            ).fetchone()
+        self.assertEqual(resultado, (monto, monto, monto))
