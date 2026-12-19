@@ -55,7 +55,7 @@ try {
   await page.getByRole('button',{name:'Adjuntar archivo'}).click();
   const adjunto=page.getByRole('link',{name:'rfi-qa.txt'});
   await adjunto.waitFor();
-  const descarga=await page.request.get(await adjunto.getAttribute('href'));
+  const descarga=await page.request.get(new URL(await adjunto.getAttribute('href'),page.url()).toString());
   assert.equal(descarga.status(),200);
   assert.equal(await descarga.text(),'Archivo ficticio QA');
   await page.getByText('Agregar revisión',{exact:true}).click();
