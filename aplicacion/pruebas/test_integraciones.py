@@ -56,3 +56,17 @@ class IntegracionesTest(unittest.TestCase):
         for ruta in ('/api/market-question','/api/market-answer','/api/tender-offers','/api/tender-recommendation'):
             with self.subTest(ruta=ruta):
                 self.assertEqual(self.request(ruta,{},cookie)[0],403)
+
+    def test_creacion_proceso_revierte_si_falla_auditoria(self):
+        _,_,headers=self.request('/api/login',{'username':'admin-qa','password':'clave ficticia 123'})
+        cookie=headers['Set-Cookie'].split(';')[0]
+        status,servicio,_=self.request('/api/services',{'name':'Servicio ficticio QA'},cookie)
+        self.assertEqual(status,201)
+        with server.connect() as db:
+            db.execute("""CREATE TRIGGER fallo_auditoria_qa BEFORE INSERT ON audit_events
+                          WHEN NEW.action='crear' BEGIN SELECT RAISE(ABORT,'falla simulada'); END""")
+        proceso={'id':'QA-REVERSO','name':'Proceso de prueba','service_id':servicio['id'],'stage':'Idea / necesidad'}
+        status,_,_=self.request('/api/processes',proceso,cookie)
+        self.assertEqual(status,409)
+        with server.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM processes WHERE id='QA-REVERSO'").fetchone()[0],0)
