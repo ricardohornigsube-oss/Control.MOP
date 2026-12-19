@@ -56,8 +56,15 @@ try {
   await page.getByRole('heading', {name:'Internet QA', exact:true}).waitFor();
   await page.getByText('Registro exclusivo fibra', {exact:true}).waitFor();
   assert.equal(await page.getByText('Registro exclusivo licencias', {exact:true}).count(), 0);
+  await page.getByText('Agregar una nota de implementación', {exact:true}).click();
+  await page.locator('select[name="type"]').selectOption('Hito de implementación');
+  await page.locator('textarea[name="detail"]').fill('Hito ficticio persistente QA');
+  await page.getByRole('button', {name:'Guardar nota local'}).click();
+  await page.getByText('Nota guardada en este navegador.', {exact:true}).waitFor();
   await page.getByRole('button', {name:'Volver a la cartera'}).click();
   await page.getByRole('heading', {name:'Cartera de procesos'}).waitFor();
+  await page.getByRole('row').filter({hasText:'QA-FIBRA'}).getByRole('button', {name:'Abrir'}).click();
+  await page.getByText('Hito ficticio persistente QA', {exact:true}).waitFor();
   await context.close();
   console.log('Filtros y aislamiento entre dos procesos ficticios verificados.');
   console.log('Navegación React verificada en escritorio y móvil, sin datos reales.');
