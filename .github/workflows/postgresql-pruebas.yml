@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/postgresql-pruebas.yml'
       - 'aplicacion/base_datos/postgresql/**'
-      - 'aplicacion/pruebas/test_cartera_postgresql.py'
+      - 'aplicacion/pruebas/test_*postgresql.py'
 
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
         env:
           PYTHONPATH: aplicacion
           MOP_TEST_POSTGRES_DSN: postgresql://mop_qa:solo-prueba-sin-datos-reales@127.0.0.1:15432/mop_qa
-        run: python -m unittest discover -s aplicacion/pruebas -p 'test_cartera_postgresql.py' -v
+        run: python -m unittest discover -s aplicacion/pruebas -p 'test_*postgresql.py' -v
       - name: Validar conexión y versión
         run: docker exec "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U mop_qa -d mop_qa -c "SELECT version();"
       - name: Escribir y verificar datos ficticios
