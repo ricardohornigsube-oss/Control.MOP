@@ -45,3 +45,18 @@ jobs:
           echo "No se pudo iniciar la vista de prueba"; exit 1
       - name: Validar navegación en escritorio y móvil
         run: node pruebas/navegacion.e2e.js
+
+      - name: Compilar React para servidor de prueba
+        run: pnpm run build
+      - name: Iniciar servidor local aislado
+        env:
+          MOP_DEV_PASSWORD: clave-ficticia-exclusiva-para-pruebas
+        run: |
+          python3 ../aplicacion/server.py > /tmp/mop-servidor-qa.log 2>&1 &
+          for intento in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "No se pudo iniciar el servidor de prueba"; exit 1
+      - name: Validar React conectado al servidor
+        run: node pruebas/integracion-servidor.e2e.js
