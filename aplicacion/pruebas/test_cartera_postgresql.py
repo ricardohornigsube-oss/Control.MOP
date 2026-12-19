@@ -38,3 +38,22 @@ class CarteraPostgresTest(unittest.TestCase):
     def test_datos_obligatorios(self):
         with self.assertRaises(ValueError):
             self.repo.crear_servicio_y_proceso(" ", "QA", "Proyecto", "Idea")
+
+    def test_procesos_no_se_mezclan_entre_servicios(self):
+        a = self.repo.crear_servicio_y_proceso(
+            "Fibra QA " + self.sufijo, "FIBRA-" + self.sufijo, "Fibra inicial", "Idea"
+        )
+        b = self.repo.crear_servicio_y_proceso(
+            "Licencias QA " + self.sufijo, "LIC-" + self.sufijo, "Licencias", "Idea"
+        )
+        nuevo = self.repo.crear_proceso(a["servicio"]["id"], "FIBRA2-" + self.sufijo, "Renovación", "Idea")
+        ids_a = {p["id"] for p in self.repo.listar_procesos_servicio(a["servicio"]["id"])}
+        ids_b = {p["id"] for p in self.repo.listar_procesos_servicio(b["servicio"]["id"])}
+        self.assertEqual(ids_a, {a["proceso"]["id"], nuevo["id"]})
+        self.assertEqual(ids_b, {b["proceso"]["id"]})
+
+    def test_no_admite_servicio_inexistente(self):
+        with self.assertRaises(ValueError):
+            self.repo.crear_proceso(2147483647, "QA-" + self.sufijo, "Sin servicio", "Idea")
+        with self.assertRaises(ValueError):
+            self.repo.listar_procesos_servicio(True)
