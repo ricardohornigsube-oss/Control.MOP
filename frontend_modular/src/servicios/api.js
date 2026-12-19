@@ -19,8 +19,17 @@ export async function consultar(ruta) {
 
 export async function guardar(ruta, datos) {
   if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') throw new Error('La vista pública no permite guardar datos.');
-  const respuesta = await fetch(ruta, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)});
-  const cuerpo = await respuesta.json();
-  if (!respuesta.ok) throw new Error(cuerpo.error || 'No fue posible guardar los datos.');
+  const incierto = 'No se pudo confirmar el resultado. Revisa el registro antes de volver a enviarlo.';
+  let respuesta;
+  try {
+    respuesta = await fetch(ruta, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(datos)});
+  } catch {
+    throw new Error(incierto);
+  }
+  let cuerpo;
+  try { cuerpo = await respuesta.json(); }
+  catch { throw new Error(incierto); }
+  if (respuesta.status >= 500) throw new Error(incierto);
+  if (!respuesta.ok) throw new Error(cuerpo?.error || 'No fue posible guardar los datos.');
   return cuerpo;
 }
