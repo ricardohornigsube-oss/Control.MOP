@@ -83,3 +83,21 @@ class MigracionCopiaTest(unittest.TestCase):
         with self.psycopg.connect(self.dsn) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM services').fetchone()[0],0)
             self.assertEqual(db.execute('SELECT count(*) FROM review_attachments').fetchone()[0],0)
+
+    def test_veinte_intentos_fallidos_no_dejan_datos_y_luego_se_corrige(self):
+        from base_datos.postgresql.migrar_copia_aislada import migrar_copia_aislada
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO services(id,name) VALUES(11,'Otro servicio')")
+            db.execute("UPDATE processes SET service_id=11 WHERE id='A-SUC'")
+        for intento in range(20):
+            with self.subTest(intento=intento+1):
+                with self.assertRaises(self.psycopg.IntegrityError):
+                    migrar_copia_aislada(self.path, self.dsn)
+                with self.psycopg.connect(self.dsn) as db:
+                    self.assertEqual(db.execute('SELECT count(*) FROM services').fetchone()[0],0)
+                    self.assertEqual(db.execute('SELECT count(*) FROM processes').fetchone()[0],0)
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE processes SET service_id=4 WHERE id='A-SUC'")
+        resultado=migrar_copia_aislada(self.path, self.dsn)
+        self.assertEqual(resultado['processes'],2)
+        self.assertEqual(resultado['review_attachments'],1)
