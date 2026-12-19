@@ -1,5 +1,6 @@
 """Pruebas experimentales de migración con datos ficticios."""
 import os
+import hashlib
 import sqlite3
 import tempfile
 import unittest
@@ -43,6 +44,8 @@ class MigracionCopiaTest(unittest.TestCase):
               INSERT INTO financial_movements(id,installment_id,type,amount,reference,source_id,created_by) VALUES(9,7,'pago',500, 'PAGO-QA',8,1);
               INSERT INTO contract_journal(id,contract_id,entry_type,subject,details,created_by) VALUES(10,6,'hito','Hito QA','Detalle ficticio',1);
             """)
+            db.execute("UPDATE review_attachments SET sha256=? WHERE id=5",
+                       (hashlib.sha256(bytes([0,97,98,255])).hexdigest(),))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -101,3 +104,31 @@ class MigracionCopiaTest(unittest.TestCase):
         resultado=migrar_copia_aislada(self.path, self.dsn)
         self.assertEqual(resultado['processes'],2)
         self.assertEqual(resultado['review_attachments'],1)
+
+    def test_huella_alterada_se_rechaza_antes_de_copiar(self):
+        from base_datos.postgresql.migrar_copia_aislada import migrar_copia_aislada
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE review_attachments SET content=? WHERE id=5", (b'alterado',))
+        with self.assertRaisesRegex(ValueError, 'huella'):
+            migrar_copia_aislada(self.path, self.dsn)
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM users').fetchone()[0],0)
+
+    def test_pago_de_cuota_distinta_se_rechaza(self):
+        from base_datos.postgresql.migrar_copia_aislada import migrar_copia_aislada
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO installments(id,contract_id,installment_number,due_date,planned_amount) VALUES(12,6,2,'2026-02-01',1000)")
+            db.execute("UPDATE financial_movements SET installment_id=12 WHERE id=9")
+        with self.assertRaisesRegex(ValueError, 'origen inválido'):
+            migrar_copia_aislada(self.path, self.dsn)
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM financial_movements').fetchone()[0],0)
+
+    def test_pago_superior_a_factura_se_rechaza(self):
+        from base_datos.postgresql.migrar_copia_aislada import migrar_copia_aislada
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE financial_movements SET amount=10000000001 WHERE id=9")
+        with self.assertRaisesRegex(ValueError, 'saldo'):
+            migrar_copia_aislada(self.path, self.dsn)
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM services').fetchone()[0],0)
