@@ -51,5 +51,7 @@ jobs:
           version: '9.15.9'
       - name: Instalar dependencias exactas
         run: pnpm install --frozen-lockfile
+      - name: Ejecutar pruebas funcionales JavaScript
+        run: node --test src/servicios/*.test.js
       - name: Compilar interfaz
         run: pnpm run build
