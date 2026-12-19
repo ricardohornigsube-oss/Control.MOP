@@ -90,3 +90,31 @@ class CarteraPostgresTest(unittest.TestCase):
                    WHERE c.id=%s""", (contrato,)
             ).fetchone()
         self.assertEqual(resultado, (monto, monto, monto))
+
+    def test_sucesor_debe_ser_del_mismo_servicio(self):
+        fibra = self.repo.crear_servicio_y_proceso(
+            "Fibra continuidad " + self.sufijo, "F-" + self.sufijo, "Fibra", "Idea"
+        )
+        licencias = self.repo.crear_servicio_y_proceso(
+            "Licencias continuidad " + self.sufijo, "L-" + self.sufijo, "Licencias", "Idea"
+        )
+        with self.psycopg.connect(self.dsn) as db:
+            db.execute(
+                """INSERT INTO processes(id,service_id,name,stage,predecessor_id)
+                   VALUES (%s,%s,%s,%s,%s)""",
+                ("FS-" + self.sufijo, fibra["servicio"]["id"], "Renovación", "Idea", fibra["proceso"]["id"]),
+            )
+        with self.assertRaises(self.psycopg.IntegrityError):
+            with self.psycopg.connect(self.dsn) as db:
+                db.execute(
+                    """INSERT INTO processes(id,service_id,name,stage,predecessor_id)
+                       VALUES (%s,%s,%s,%s,%s)""",
+                    ("ERR-" + self.sufijo, licencias["servicio"]["id"], "Inválido", "Idea", fibra["proceso"]["id"]),
+                )
+        with self.assertRaises(self.psycopg.IntegrityError):
+            with self.psycopg.connect(self.dsn) as db:
+                db.execute(
+                    "UPDATE processes SET service_id=%s WHERE id=%s",
+                    (licencias["servicio"]["id"], fibra["proceso"]["id"]),
+                )
+        self.assertEqual(self.repo.obtener_proceso(fibra["proceso"]["id"])["service_id"], fibra["servicio"]["id"])
