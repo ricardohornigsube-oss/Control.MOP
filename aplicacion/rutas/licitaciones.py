@@ -1,6 +1,7 @@
 """Rutas de consultas, ofertas y recomendaciones de desarrollo local."""
 import json
 import sqlite3
+from dominio.finanzas import monto_entero
 from dominio.permisos import permite
 from datetime import date
 
@@ -78,7 +79,7 @@ def registrar(self, db, user, data):
         try:
             process_id=str(data.get('process_id','')).strip();provider=str(data.get('provider','')).strip()
             reference=str(data.get('reference','')).strip();comment=str(data.get('comment','')).strip()
-            amount=int(data['amount']);raw_score=str(data.get('technical_score','')).strip()
+            amount=monto_entero(data['amount']);raw_score=str(data.get('technical_score','')).strip()
             score=int(raw_score) if raw_score else None
             if not process_id or not provider or not reference or len(provider)>200 or len(reference)>200 or len(comment)>2000 or not 0<=amount<=10**15 or (score is not None and not 0<=score<=100): raise ValueError()
             db.execute('BEGIN IMMEDIATE')
