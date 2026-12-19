@@ -29,3 +29,9 @@ Los permisos existentes de desarrollo (`admin`, `editor`, `lector`) se centraliz
 ## Verificaciones automatizadas en GitHub
 
 GitHub Actions ejecuta la compilación React, pruebas Python con SQLite aislado y pruebas PostgreSQL experimentales con datos ficticios. La base PostgreSQL se destruye al concluir cada ejecución. Estas comprobaciones no acreditan equivalencia visual ni permisos reales y no constituyen despliegue de la aplicación.
+
+## Ensayo experimental SQLite a PostgreSQL
+
+`aplicacion/base_datos/postgresql/migrar_copia_aislada.py` ensaya la copia de las tablas conocidas del servidor SQLite hacia un esquema PostgreSQL vacío; compara filas, incluidos adjuntos y montos. No copia sesiones. Rechaza estructuras desconocidas o destinos ocupados, y revierte los registros ante errores. Se probó exclusivamente con datos ficticios, incluyendo veinte reintentos fallidos y una corrección posterior.
+
+La herramienta carga la copia en memoria; no migra IndexedDB, no sustituye una copia de seguridad o restauración probada y no está autorizada para información real. La aplicación sigue usando SQLite: quedan pendientes la migración institucional completa, equivalencia de reglas, integración del servidor, seguridad y despliegue.
