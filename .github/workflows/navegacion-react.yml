@@ -62,5 +62,16 @@ jobs:
       - name: Validar React conectado al servidor
         run: node pruebas/integracion-servidor.e2e.js
 
+      - name: Iniciar vista de referencia aislada
+        run: |
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory ../vista_referencia > /tmp/mop-referencia-qa.log 2>&1 &
+          for intento in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4174/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "No se pudo iniciar la vista de referencia"; exit 1
+      - name: Probar planificación de iniciativa en navegador
+        run: node pruebas/planificacion.e2e.js
+
       - name: Comprobar página pública en sesión aislada
         run: node pruebas/publicada.e2e.js

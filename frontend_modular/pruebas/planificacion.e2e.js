@@ -1,0 +1,50 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch({headless: true});
+try {
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}});
+  const page = await context.newPage();
+  const errores = [];
+  page.on('pageerror', error => errores.push(error.message));
+  await page.goto('http://127.0.0.1:4174/', {waitUntil: 'networkidle'});
+  await page.locator('#nav button').first().waitFor();
+  await page.locator('button[data-act="new"]').first().click();
+  const form = page.locator('#processform');
+  await form.locator('[name="id"]').fill('QA-PLAN-1');
+  await form.locator('[name="name"]').fill('Fibra ficticia');
+  await form.locator('[name="serviceKey"]').fill('Internet QA');
+  await form.getByText('Planificación inicial · opcional', {exact: true}).click();
+  await form.locator('[name="needObjective"]').fill('Mejorar conectividad ficticia');
+  await form.locator('[name="needSites"]').fill('Sede QA');
+  await form.locator('[name="needDate"]').fill('2027-10-01');
+  await form.locator('[name="pacReference"]').fill('PAC-QA');
+  await form.locator('[name="needAlternatives"]').fill('Alternativa de prueba');
+  await form.locator('[name="continuityImpact"]').fill('Riesgo ficticio');
+  await form.locator('[name="purchaseMethod"]').fill('Revisión pendiente');
+  await form.locator('[name="purchaseReason"]').fill('Fundamento ficticio');
+  await form.getByRole('button', {name: 'Guardar proceso'}).click();
+  await page.locator('#dialog').waitFor({state: 'hidden'});
+  await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
+  const fila = page.getByRole('row').filter({hasText: 'QA-PLAN-1'});
+  await fila.getByRole('button', {name: 'Abrir'}).click();
+  const panel = page.locator('[aria-label="Planificación inicial"]');
+  await panel.getByText('Mejorar conectividad ficticia', {exact: true}).waitFor();
+  await panel.getByText('PAC-QA', {exact: true}).waitFor();
+  await page.locator('button[data-act="edit"]').click();
+  await form.getByText('Planificación inicial · opcional', {exact: true}).click();
+  assert.equal(await form.locator('[name="needSites"]').inputValue(), 'Sede QA');
+  await form.locator('[name="needSites"]').fill('Sede QA actualizada');
+  await form.getByRole('button', {name: 'Guardar proceso'}).click();
+  await page.locator('#dialog').waitFor({state: 'hidden'});
+  await page.locator('[aria-label="Planificación inicial"]').getByText('Sede QA actualizada').waitFor();
+  await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
+  await page.locator('button[data-act="new"]').first().click();
+  await page.locator('#processform [name="serviceKey"]').fill('Internet QA');
+  await page.getByText(/mismo servicio o nombre/).waitFor();
+  assert.deepEqual(errores, []);
+  await context.close();
+  console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
+} finally {
+  await browser.close();
+}
