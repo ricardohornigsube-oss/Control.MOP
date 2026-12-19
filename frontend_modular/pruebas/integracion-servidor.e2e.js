@@ -71,11 +71,12 @@ try {
   await page.getByRole('button',{name:'Guardar versión'}).click();
   await page.getByRole('heading',{name:'Versión 1 · Bases ficticias QA'}).waitFor();
   await page.getByText('Agregar revisión',{exact:true}).click();
+  const revisionBases=page.locator('form').filter({has:page.getByRole('button',{name:'Registrar revisión'})});
   for (const area of ['Tecnica','Abastecimiento','Juridica']) {
     await page.locator('select[name="area"]').selectOption(area);
     await page.locator('input[name="reviewer"]').fill('Revisor '+area);
     await page.locator('select[name="decision"]').selectOption('conforme');
-    await page.locator('input[name="comment"]').fill('Conformidad ficticia '+area);
+    await revisionBases.locator('input[name="comment"]').fill('Conformidad ficticia '+area);
     await page.getByRole('button',{name:'Registrar revisión'}).click();
     await page.getByText(new RegExp('Revisor '+area+' · conforme · Conformidad ficticia')).waitFor();
   }
