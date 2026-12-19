@@ -443,6 +443,9 @@ class TestLocal(unittest.TestCase):
         _,servicio,_=self.request('POST','/api/services',{'name':'Servicio QA monto exacto'},cookie)
         proceso={'id':'QA-MONTO-EXACTO','name':'Proceso QA','service_id':servicio['id'],'stage':'Idea / necesidad','tender_id':'LIC-MONTO-QA'}
         self.assertEqual(self.request('POST','/api/processes',proceso,cookie)[0],201)
+        oferta={'process_id':proceso['id'],'provider':'Empresa QA','reference':'OF-QA','amount':100.9}
+        self.assertEqual(self.request('POST','/api/tender-offers',oferta,cookie)[0],400)
+        self.assertEqual(self.request('GET','/api/tender-offers?process='+proceso['id'],cookie=cookie)[1]['offers'],[])
         contrato={'process_id':proceso['id'],'reference':'CT-QA','start_date':'2026-01-01','months':1,'initial_amount':100.9}
         self.assertEqual(self.request('POST','/api/contracts',contrato,cookie)[0],400)
         self.assertEqual(self.request('GET','/api/contracts?process='+proceso['id'],cookie=cookie)[1]['contracts'],[])
