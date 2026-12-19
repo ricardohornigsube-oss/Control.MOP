@@ -72,8 +72,18 @@ try {
   await contrato.locator('[name="start_date"]').fill('2026-01-01');
   await contrato.locator('[name="months"]').fill('2');
   await contrato.locator('[name="initial_amount"]').fill('200000');
-  await contrato.getByRole('button',{name:'Crear contrato y cuotas'}).click();
+  let enviosContrato=0;
+  await page.route('**/api/contracts', async route=>{
+    if(route.request().method()==='POST'){
+      enviosContrato++;
+      await new Promise(resolve=>setTimeout(resolve,300));
+    }
+    await route.continue();
+  });
+  await contrato.evaluate(form=>{form.requestSubmit();form.requestSubmit()});
+
   await page.getByText('Contrato y cuotas registrados.',{exact:true}).waitFor();
+  assert.equal(enviosContrato,1,'Un doble envío no debe crear solicitudes simultáneas');
   await page.getByRole('heading',{name:'CT-INT-QA · Proveedor ficticio'}).waitFor();
   await page.getByText('Registrar movimiento en cuota 1',{exact:true}).click();
   const movimiento = page.locator('details').filter({has:page.getByText('Registrar movimiento en cuota 1',{exact:true})}).locator('form');
