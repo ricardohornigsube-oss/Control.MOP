@@ -5,7 +5,12 @@ export const TIPOS_BITACORA=['Hito de implementación','Acuerdo de proyecto','Ap
 export function validarNota(procesoId,datos){
   const detail=String(datos.detail||'').trim();
   if(!procesoId||!TIPOS_BITACORA.includes(datos.type)||!detail||detail.length>1000)throw new Error('Selecciona un tipo permitido y escribe un detalle de hasta 1.000 caracteres.');
-  if(datos.date&&!/^\d{4}-\d{2}-\d{2}$/.test(datos.date))throw new Error('La fecha no es válida.');
+  if(datos.date){
+    const fecha=String(datos.date);
+    const normalizada=new Date(fecha+'T00:00:00.000Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||Number.isNaN(normalizada.getTime())||normalizada.toISOString().slice(0,10)!==fecha)
+      throw new Error('La fecha no es válida.');
+  }
   return {processId:procesoId,type:datos.type,detail,date:datos.date||'',reference:String(datos.reference||'').trim().slice(0,200)};
 }
 
