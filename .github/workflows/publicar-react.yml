@@ -74,3 +74,18 @@ jobs:
             exit 1
           fi
           echo "Reconstrucción solicitada."
+
+      - name: Verificar versión disponible públicamente
+        working-directory: sitio
+        run: |
+          asset=$(sed -n 's/.*src="\([^"]*\.js\)".*/\1/p' react.html)
+          test -n "$asset"
+          for intento in $(seq 1 18); do
+            if curl -fsSL "https://ricardohornigsube-oss.github.io/Control.MOP/react.html" | grep -Fq "$asset"; then
+              echo "La versión React publicada coincide con el archivo generado."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "No se confirmó la propagación de la versión React pública."
+          exit 1
