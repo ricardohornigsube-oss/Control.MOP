@@ -56,7 +56,7 @@ class MigracionCopiaTest(unittest.TestCase):
         self.assertEqual(resultado['financial_movements'],2)
         self.assertEqual(resultado['review_attachments'],1)
         with self.psycopg.connect(self.dsn) as db:
-            self.assertEqual(db.execute("SELECT content FROM review_attachments WHERE id=5").fetchone()[0],b'\\x00ab\\xff')
+            self.assertEqual(db.execute("SELECT content FROM review_attachments WHERE id=5").fetchone()[0],bytes([0,97,98,255]))
             self.assertEqual(db.execute("SELECT initial_amount FROM contracts WHERE id=6").fetchone()[0],10_000_000_000)
             self.assertEqual(db.execute("SELECT source_id FROM financial_movements WHERE id=9").fetchone()[0],8)
             self.assertEqual(db.execute("SELECT predecessor_id FROM processes WHERE id='A-SUC'").fetchone()[0],'Z-ANT')
