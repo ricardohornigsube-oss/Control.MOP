@@ -53,7 +53,11 @@ try {
   await page.getByText('Adjuntar documento',{exact:true}).click();
   await page.locator('input[name="archivo"]').setInputFiles({name:'rfi-qa.txt',mimeType:'text/plain',buffer:Buffer.from('Archivo ficticio QA')});
   await page.getByRole('button',{name:'Adjuntar archivo'}).click();
-  await page.getByRole('link',{name:'rfi-qa.txt'}).waitFor();
+  const adjunto=page.getByRole('link',{name:'rfi-qa.txt'});
+  await adjunto.waitFor();
+  const descarga=await page.request.get(await adjunto.getAttribute('href'));
+  assert.equal(descarga.status(),200);
+  assert.equal(await descarga.text(),'Archivo ficticio QA');
   await page.getByText('Agregar revisión',{exact:true}).click();
   await page.locator('input[name="reviewer"]').fill('Revisor ficticio');
   await page.locator('select[name="decision"]').selectOption('conforme');
@@ -94,6 +98,17 @@ try {
   const celdas = await cuotaUno.locator('td').allTextContents();
   assert.deepEqual(celdas.slice(1).map(t=>t.replace(/\s/g,'')), ['$100.000','$100.000','$50.000','$50.000']);
 
+  await movimiento.locator('[name="type"]').selectOption('pago');
+  await movimiento.locator('[name="source_id"]').selectOption({index:1});
+  await movimiento.locator('[name="amount"]').fill('50001');
+  await movimiento.locator('[name="reference"]').fill('PAGO-EXCESIVO-QA');
+  const respuestaRechazada = page.waitForResponse(r=>r.url().endsWith('/api/financial-movements') && r.request().method()==='POST');
+  await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
+  assert.equal((await respuestaRechazada).status(),400);
+  await page.getByText('Movimiento inválido o monto excede el documento relacionado',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Ver movimientos de cuota 1 (3)',{exact:true}).count(),1);
+  const saldosTrasRechazo=await cuotaUno.locator('td').allTextContents();
+  assert.deepEqual(saldosTrasRechazo,celdas);
   await page.getByRole('button',{name:'Volver a la cartera',exact:true}).click();
   await page.getByRole('row').filter({hasText:'QA-INTEGRADO-01'}).waitFor();
   assert.deepEqual(errores,[]);
