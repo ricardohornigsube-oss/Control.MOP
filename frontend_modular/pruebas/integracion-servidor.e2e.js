@@ -119,6 +119,21 @@ try {
   assert.equal(await page.getByText('Ver movimientos de cuota 1 (3)',{exact:true}).count(),1);
   const saldosTrasRechazo=await cuotaUno.locator('td').allTextContents();
   assert.deepEqual(saldosTrasRechazo,celdas);
+
+  // El servidor guarda, pero el cliente recibe un error simulado.
+  await page.route('**/api/financial-movements', async route=>{
+    const real=await route.fetch();
+    assert.equal(real.status(),201);
+    await route.fulfill({status:503,contentType:'application/json',body:'{"error":"respuesta simulada"}'});
+  }, {times:1});
+  await movimiento.locator('[name="amount"]').fill('1000');
+  await movimiento.locator('[name="reference"]').fill('RESPUESTA-PERDIDA-QA');
+  await movimiento.getByRole('button',{name:'Registrar movimiento'}).click();
+  await page.getByText('No se pudo confirmar el resultado. Revisa el registro antes de volver a enviarlo.',{exact:true}).waitFor();
+  const estadoReal=await page.request.get('http://127.0.0.1:8765/api/contracts?process=QA-INTEGRADO-01');
+  const body=await estadoReal.json();
+  const guardados=body.contracts[0].installments[0].movements.filter(m=>m.reference==='RESPUESTA-PERDIDA-QA');
+  assert.equal(guardados.length,1,'La operación pudo guardarse pese a no confirmarse en pantalla');
   await page.getByRole('button',{name:'Volver a la cartera',exact:true}).click();
   await page.getByRole('row').filter({hasText:'QA-INTEGRADO-01'}).waitFor();
   assert.deepEqual(errores,[]);
