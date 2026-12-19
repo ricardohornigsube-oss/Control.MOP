@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from dominio.permisos import permite
+from dominio.finanzas import monto_entero
 
 
 def registrar_movimiento(handler, db, user, data):
@@ -10,7 +11,7 @@ def registrar_movimiento(handler, db, user, data):
     if not permite(user['role'],'escritura'):
         handler.respond(403, {'error':'Permiso insuficiente'}); return True
     try:
-        iid=int(data['installment_id']); kind=str(data['type']); value=int(data['amount']); reference=str(data['reference']).strip()
+        iid=int(data['installment_id']); kind=str(data['type']); value=monto_entero(data['amount']); reference=str(data['reference']).strip()
         source_id=int(data['source_id']) if data.get('source_id') else None
         if kind not in ('factura','nota_credito','pago','reverso') or not 0<value<=10**15 or not reference or len(reference)>200: raise ValueError()
         db.execute('BEGIN IMMEDIATE')
