@@ -27,6 +27,7 @@ from rutas import revisiones as rutas_revisiones
 from rutas import finanzas as rutas_finanzas
 from rutas import licitaciones as rutas_licitaciones
 from rutas import servicios as rutas_servicios
+from rutas import procesos as rutas_procesos
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / 'frontend'
@@ -267,34 +268,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, {'ok':True}, [('Set-Cookie','mop_dev=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')])
             if rutas_revisiones.registrar(self, db, user, data): return
             if rutas_licitaciones.registrar(self, db, user, data): return
-            if self.path == '/api/processes':
-                if not permite(user['role'],'escritura'):
-                    return self.respond(403, {'error':'Permiso insuficiente'})
-                fields = {k:str(data.get(k,'')).strip() for k in ('id','name','service_id','stage','responsible','rfi_id','tender_id','predecessor_id')}
-                if not all(fields[k] for k in ('id','name','service_id','stage')) or any(len(v)>200 for v in fields.values()):
-                    return self.respond(400, {'error':'Complete ID, nombre, servicio y etapa (máximo 200 caracteres)'})
-                if fields['rfi_id'] and fields['rfi_id'].casefold()==fields['tender_id'].casefold():
-                    return self.respond(400, {'error':'Los ID RFI y licitación deben ser distintos'})
-                # El flujo de visación por versión aún no existe en esta base.
-                # No permitir presentar una publicación como aprobada mediante texto libre.
-                if 'publicaci' in fields['stage'].casefold():
-                    return self.respond(400, {'error':'No se puede registrar una publicación: faltan revisiones por versión y transición institucional implementadas.'})
-                if fields['stage'] not in ('Idea','Idea / necesidad'):
-                    return self.respond(400, {'error':'Los procesos nuevos deben comenzar como idea. La migración de procesos históricos requiere un procedimiento separado.'})
-                try:
-                    db.execute('BEGIN IMMEDIATE')
-                    if not fields['service_id'].isdigit() or not db.execute('SELECT 1 FROM services WHERE id=?',(int(fields['service_id']),)).fetchone():
-                        return self.respond(400, {'error':'Seleccione un servicio existente'})
-                    for column in ('rfi_id','tender_id'):
-                        if fields[column] and db.execute(f'SELECT 1 FROM processes WHERE lower(trim({column}))=lower(?)',(fields[column],)).fetchone():
-                            return self.respond(409, {'error':'El identificador de '+('RFI' if column=='rfi_id' else 'licitación')+' ya está asociado a otro proceso; revise los registros existentes.'})
-                    if fields['predecessor_id'] and not db.execute('SELECT 1 FROM processes WHERE id=? AND service_id=?',(fields['predecessor_id'],int(fields['service_id']))).fetchone():
-                        return self.respond(400, {'error':'El predecesor debe existir y pertenecer al mismo servicio'})
-                    db.execute('INSERT INTO processes(id,service_id,name,stage,responsible,rfi_id,tender_id,predecessor_id) VALUES(?,?,?,?,?,?,?,?)', (fields['id'],int(fields['service_id']),fields['name'],fields['stage'],fields['responsible'],fields['rfi_id'],fields['tender_id'],fields['predecessor_id'] or None))
-                    db.execute('INSERT INTO audit_events(user_id,action,entity_id,details) VALUES(?,?,?,?)',(user['id'],'crear',fields['id'],json.dumps(fields,ensure_ascii=False)))
-                    return self.respond(201, {'ok':True})
-                except sqlite3.IntegrityError:
-                    return self.respond(409, {'error':'ID duplicado o relación inválida'})
+            if rutas_procesos.registrar(self, db, user, data): return
             if rutas_servicios.registrar(self, db, user, data): return
             if self.path == '/api/process-update':
                 if not permite(user['role'],'escritura'):
