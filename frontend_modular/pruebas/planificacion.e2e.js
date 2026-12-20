@@ -77,6 +77,7 @@ try {
   await page.getByRole('row').filter({hasText: 'QA-PLAN-2'}).waitFor();
   assert.equal(await page.getByRole('row').filter({hasText: 'QA-PLAN-3'}).count(), 0);
   await page.getByRole('row').filter({hasText: 'QA-PLAN-1'}).getByRole('button', {name: 'Abrir'}).click();
+  await page.getByText('Más secciones del expediente', {exact: true}).click();
   await page.locator('button[data-act="tab"][data-tab="Servicio y renovaciones"]').first().click();
   const relacionados = page.locator('section.panel').filter({has: page.getByRole('heading', {name: 'Servicio: Internet QA'})});
   await relacionados.getByRole('row').filter({hasText: 'QA-PLAN-1'}).waitFor();
