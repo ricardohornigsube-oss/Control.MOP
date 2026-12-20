@@ -63,6 +63,27 @@
     nombre.addEventListener('input', revisarSimilares);
     servicio.addEventListener('input', revisarSimilares);
     revisarSimilares();
+
+    // Validación local de la cartera cargada en esta pestaña. No sincroniza equipos.
+    formulario.addEventListener('submit', evento => {
+      const datos = new FormData(formulario);
+      const actual = normalizar(proceso.id);
+      for (const [campo, descripcion] of [['rfiId', 'RFI'], ['mp', 'licitación']]) {
+        const identificador = normalizar(datos.get(campo));
+        if (!identificador) continue;
+        const repetido = processes.some(item =>
+          normalizar(item.id) !== actual && normalizar(item[campo]) === identificador
+        );
+        if (repetido) {
+          evento.preventDefault();
+          evento.stopImmediatePropagation();
+          const error = document.querySelector('#formerror');
+          error.textContent = `El ID de ${descripcion} ya está asociado a otro proceso en esta cartera. Revisa el identificador.`;
+          error.focus();
+          return;
+        }
+      }
+    }, true);
   };
 
   const renderAnterior = render;
