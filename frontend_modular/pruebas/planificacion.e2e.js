@@ -82,6 +82,29 @@ try {
   await relacionados.getByRole('row').filter({hasText: 'QA-PLAN-1'}).waitFor();
   await relacionados.getByRole('row').filter({hasText: 'QA-PLAN-2'}).waitFor();
   assert.equal(await relacionados.getByRole('row').filter({hasText: 'QA-PLAN-3'}).count(), 0);
+  await page.evaluate(async () => {
+    const operacion = db.transaction('records', 'readwrite');
+    const almacen = operacion.objectStore('records');
+    for (const registro of [
+      {id: 'factura-1', processId: 'QA-PLAN-1', type: 'Factura', amount: 1000},
+      {id: 'pago-1', processId: 'QA-PLAN-1', type: 'Pago', amount: 400},
+      {id: 'factura-2', processId: 'QA-PLAN-2', type: 'Factura', amount: 3000},
+      {id: 'pago-2', processId: 'QA-PLAN-2', type: 'Pago', amount: 1200},
+      {id: 'factura-3', processId: 'QA-PLAN-3', type: 'Factura', amount: 9000},
+    ]) almacen.put(registro);
+    await new Promise((resolve, reject) => {
+      operacion.oncomplete = resolve;
+      operacion.onerror = () => reject(operacion.error);
+    });
+    await refresh();
+    render();
+  });
+  const primera = relacionados.getByRole('row').filter({hasText: 'QA-PLAN-1'});
+  const segunda = relacionados.getByRole('row').filter({hasText: 'QA-PLAN-2'});
+  assert.match(await primera.innerText(), /1\.000/);
+  assert.match(await primera.innerText(), /400/);
+  assert.match(await segunda.innerText(), /3\.000/);
+  assert.match(await segunda.innerText(), /1\.200/);
   assert.deepEqual(errores, []);
   await context.close();
   console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
