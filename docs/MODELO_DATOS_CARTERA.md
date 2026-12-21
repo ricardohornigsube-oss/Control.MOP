@@ -22,6 +22,14 @@ mayúsculas ni espacios extremos: esa diferencia debe resolverse antes de
 conectar el sistema o migrar. El esquema no ofrece control de acceso,
 almacenamiento de archivos, historia de cambios ni conciliación oficial.
 
+El adaptador experimental `cartera_objetivo.py` valida una cartera ficticia
+en memoria y la inserta como un solo lote transaccional en un esquema de
+prueba preparado previamente. Ordena sucesiones y orígenes, rechaza
+referencias cuyos IDs no coinciden exactamente y no sobrescribe filas.
+Una colisión o error SQL revierte el lote completo. No importa copias
+existentes ni autoriza el uso de datos reales. Los subtítulos deben coincidir
+exactamente en SQL: incompatibilidades se rechazan sin normalización silenciosa.
+
 ## Propósito
 
 Cada servicio mantiene su historial de iniciativas y renovaciones. Cada
