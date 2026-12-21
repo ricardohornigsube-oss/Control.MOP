@@ -7,6 +7,7 @@ from copy import deepcopy
 
 import psycopg
 from psycopg import sql
+from psycopg.rows import dict_row
 
 from dominio.modelo_cartera import ErrorModelo, validar_cartera
 
@@ -114,3 +115,60 @@ def cargar_cartera_ficticia(dsn, cartera):
                     fila[fila['entidad_tipo'] + '_id'] = fila['entidad_id']
                 _insertar(db, tabla, columnas, [fila.get(c) for c in columnas])
     return conteos
+
+
+def registrar_evento_ficticio(dsn, evento):
+    """Registra un evento con bloqueo por contrato en PostgreSQL aislado.
+
+    Solo coordina operaciones que utilizan esta función. No protege escrituras
+    SQL directas ni constituye autenticación o autorización.
+    """
+    if not isinstance(dsn, str) or not dsn.strip():
+        raise ValueError('Se requiere un DSN de prueba explícito')
+    if not isinstance(evento, dict):
+        raise ErrorModelo('El evento debe ser un objeto')
+    nuevo = deepcopy(evento)
+    if nuevo.get('tipo') in {'pago', 'nota_credito', 'reverso'} and not nuevo.get('origen_id'):
+        raise ErrorModelo('El movimiento requiere documento de origen para su registro')
+    with psycopg.connect(dsn, row_factory=dict_row) as db:
+        contrato = db.execute(
+            '''SELECT c.id,c.procedimiento_id,c.moneda,c.monto_original,c.inicio,c.termino,
+                      p.iniciativa_id,p.modalidad,i.servicio_id,i.nombre AS iniciativa_nombre,
+                      s.nombre AS servicio_nombre
+               FROM cartera_contratos c
+               JOIN cartera_procedimientos p ON p.id=c.procedimiento_id
+               JOIN cartera_iniciativas i ON i.id=p.iniciativa_id
+               JOIN cartera_servicios s ON s.id=i.servicio_id
+               WHERE c.id=%s FOR UPDATE OF c''',
+            (nuevo.get('contrato_id'),)).fetchone()
+        if not contrato:
+            raise ErrorModelo('No existe el contrato indicado')
+        anteriores = db.execute(
+            '''SELECT id,contrato_id,item_id,tipo,fecha,monto,moneda,origen_id
+               FROM cartera_eventos_financieros WHERE contrato_id=%s''',
+            (contrato['id'],)).fetchall()
+        for anterior in anteriores:
+            anterior['fecha'] = anterior['fecha'].isoformat()
+        items = db.execute(
+            '''SELECT id,contrato_id,nombre,subtitulo,moneda,monto
+               FROM cartera_items_contrato WHERE contrato_id=%s''',
+            (contrato['id'],)).fetchall()
+        instantanea = {
+            'servicios':[{'id':contrato['servicio_id'], 'nombre':contrato['servicio_nombre']}],
+            'iniciativas':[{'id':contrato['iniciativa_id'], 'nombre':contrato['iniciativa_nombre'],
+                            'servicio_id':contrato['servicio_id']}],
+            'procedimientos':[{'id':contrato['procedimiento_id'], 'iniciativa_id':contrato['iniciativa_id'],
+                               'modalidad':contrato['modalidad']}],
+            'contratos':[{'id':contrato['id'], 'procedimiento_id':contrato['procedimiento_id'],
+                          'moneda':contrato['moneda'], 'monto_original':contrato['monto_original'],
+                          'inicio':contrato['inicio'].isoformat(), 'termino':contrato['termino'].isoformat()}],
+            'items_contrato':items,
+            'eventos_financieros':anteriores + [nuevo],
+        }
+        validar_cartera(instantanea)
+        _verificar_referencias_exactas(instantanea)
+        origen = next((x for x in anteriores if x['id'] == nuevo.get('origen_id')), None)
+        nuevo['origen_tipo'] = origen['tipo'] if origen else None
+        columnas = ('id','contrato_id','item_id','tipo','fecha','monto','moneda','origen_id','origen_tipo')
+        _insertar(db, 'cartera_eventos_financieros', columnas, [nuevo.get(c) for c in columnas])
+    return {'id':nuevo['id'], 'contrato_id':contrato['id'], 'resultado':'registrado_en_prueba'}

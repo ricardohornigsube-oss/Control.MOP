@@ -37,6 +37,14 @@ No valida pagos sin factura asignada como si estuvieran conciliados. Estas
 reglas se aplican al cargar por el adaptador experimental, no están protegidas
 frente a escrituras directas SQL ni han sido aprobadas por el MOP.
 
+Para registrar un evento individual, `registrar_evento_ficticio` bloquea el
+contrato, vuelve a leer sus movimientos y aplica el validador antes de
+insertar; exige documento de origen para pagos, notas de crédito y reversos.
+Una prueba ejecuta dos pagos simultáneos y comprueba que solo uno se acepte
+si ambos excederían el saldo. El bloqueo solo coordina escrituras que usan
+esta función: la carga por lotes y SQL directo aún pueden eludirlo. No hay
+identidad, permisos, idempotencia distribuida ni API pública implementados.
+
 ## Inspección previa de un respaldo RC5
 
 `dominio/preflight_rc5.py` examina un respaldo recibido en memoria sin escribir

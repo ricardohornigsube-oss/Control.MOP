@@ -177,3 +177,40 @@ class ModeloObjetivoPostgresTest(unittest.TestCase):
             cargar_cartera_ficticia(self.dsn, lote)
         with self.psycopg.connect(self.dsn) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM cartera_servicios WHERE id='S-EXC'").fetchone()[0], 0)
+
+    def test_pagos_concurrentes_no_superan_factura(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from base_datos.postgresql.cartera_objetivo import cargar_cartera_ficticia, registrar_evento_ficticio
+        from dominio.modelo_cartera import ErrorModelo
+        lote = {
+            'servicios':[{'id':'S-CONC','nombre':'Servicio QA'}],
+            'iniciativas':[{'id':'I-CONC','nombre':'Iniciativa QA','servicio_id':'S-CONC'}],
+            'procedimientos':[{'id':'P-CONC','iniciativa_id':'I-CONC','modalidad':'compra_agil'}],
+            'contratos':[{'id':'C-CONC','procedimiento_id':'P-CONC','moneda':'CLP','monto_original':1000,'inicio':'2026-01-01','termino':'2026-12-31'}],
+            'eventos_financieros':[{'id':'F-CONC','contrato_id':'C-CONC','tipo':'factura','fecha':'2026-02-01','monto':1000,'moneda':'CLP'}],
+        }
+        cargar_cartera_ficticia(self.dsn, lote)
+        barrera = Barrier(2)
+        def pagar(sufijo):
+            evento = {'id':'PG-CONC-'+sufijo,'contrato_id':'C-CONC','tipo':'pago','fecha':'2026-02-02',
+                      'monto':700,'moneda':'CLP','origen_id':'F-CONC'}
+            barrera.wait(timeout=10)
+            try:
+                registrar_evento_ficticio(self.dsn, evento)
+                return ('aceptado', evento['id'])
+            except ErrorModelo:
+                return ('rechazado', evento['id'])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resultados = list(pool.map(pagar, ['1','2']))
+        self.assertCountEqual([r[0] for r in resultados], ['aceptado','rechazado'])
+        pago = next(r[1] for r in resultados if r[0]=='aceptado')
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute("SELECT count(*),sum(monto) FROM cartera_eventos_financieros WHERE contrato_id='C-CONC' AND tipo='pago'").fetchone(), (1,700))
+        registrar_evento_ficticio(self.dsn, {'id':'REV-CONC','contrato_id':'C-CONC','tipo':'reverso',
+            'fecha':'2026-02-03','monto':200,'moneda':'CLP','origen_id':pago})
+        registrar_evento_ficticio(self.dsn, {'id':'PG-CONC-3','contrato_id':'C-CONC','tipo':'pago',
+            'fecha':'2026-02-04','monto':500,'moneda':'CLP','origen_id':'F-CONC'})
+        with self.assertRaises(ErrorModelo):
+            registrar_evento_ficticio(self.dsn, {'id':'PG-SIN-ORIGEN','contrato_id':'C-CONC','tipo':'pago',
+                'fecha':'2026-02-04','monto':1,'moneda':'CLP'})
