@@ -25,6 +25,24 @@ try {
     await page.locator('#processform [name="amountUtm"]').fill('5000,0001');
     await page.locator('#processform [aria-label="Orientación de contratación"]').getByText(/Sobre 5.000 UTM/).waitFor();
     await page.locator('#processform').getByRole('button',{name:'Cancelar'}).click();
+    await page.locator('button[data-act="new"]').first().click();
+    await page.locator('#processform [name="id"]').fill('QA-UX-PUBLICA');
+    await page.locator('#processform [name="name"]').fill('Proceso ficticio de navegación');
+    await page.locator('#processform [name="serviceKey"]').fill('Servicio ficticio');
+    await page.locator('#processform').getByRole('button',{name:'Guardar proceso'}).click();
+    await page.locator('#dialog').waitFor({state:'hidden'});
+    await page.locator('#nav button').filter({hasText:'Cartera'}).click();
+    await page.getByRole('row').filter({hasText:'QA-UX-PUBLICA'}).getByRole('button',{name:'Abrir'}).click();
+    const principales=['Resumen','RFI','Licitación','Contrato y operación','Finanzas','Continuidad'];
+    const adicionales=['Cronograma','Validaciones','Documentos','Bitácora completa','Registros',
+      'Trazabilidad','Libro de implementación','Servicio y renovaciones'];
+    for(const seccion of [...principales,...adicionales]){
+      if(adicionales.includes(seccion) && !await page.locator('.more-sections').evaluate(el=>el.open))
+        await page.getByText('Más secciones del expediente',{exact:true}).click();
+      await page.locator('button[role="tab"]').filter({hasText:seccion}).click();
+      assert.equal(await page.locator('button[role="tab"]').filter({hasText:seccion}).getAttribute('aria-selected'),'true');
+    }
+    assert.equal(await page.locator('button[role="tab"]').count(),14);
     assert.deepEqual(errores,[],'La página principal no debe lanzar excepciones en la navegación');
     await context.close();
   }
