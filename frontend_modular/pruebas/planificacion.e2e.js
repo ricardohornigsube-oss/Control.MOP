@@ -19,6 +19,13 @@ try {
   await form.locator('[name="id"]').fill('QA-PLAN-1');
   await form.locator('[name="name"]').fill('Fibra ficticia');
   await form.locator('[name="serviceKey"]').fill('Internet QA');
+  assert.equal(await form.locator('[name="rfiId"]').isVisible(), false);
+  assert.equal(await form.locator('[name="stage"]').inputValue(), 'Idea / necesidad');
+  assert.equal(await form.locator('[name="status"]').inputValue(), 'En preparación');
+  await form.getByText('Agregar otros datos ahora · opcional', {exact:true}).click();
+  await form.locator('input[type="file"]').setInputFiles({
+    name:'iniciativa-qa.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-1.4 contenido ficticio')
+  });
   await form.getByText('RFI · completar cuando corresponda', {exact: true}).click();
   await form.locator('[name="rfiId"]').fill('RFI-QA-1');
   await form.getByText('Licitación · completar cuando corresponda', {exact: true}).click();
@@ -45,6 +52,8 @@ try {
   await form.locator('[name="rfiDecisionOwner"]').fill('Responsable ficticio');
   await form.getByRole('button', {name: 'Guardar proceso'}).click();
   await page.locator('#dialog').waitFor({state: 'hidden'});
+  const adjunto = await page.evaluate(() => processes.find(p => p.id === 'QA-PLAN-1')?.initiativeAttachment);
+  assert.match(adjunto, /iniciativa-qa\.pdf/);
   await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
   const fila = page.getByRole('row').filter({hasText: 'QA-PLAN-1'});
   await fila.getByRole('button', {name: 'Abrir'}).click();
@@ -73,6 +82,7 @@ try {
   await page.getByText(/mismo servicio o nombre/).waitFor();
   await form.locator('[name="id"]').fill('QA-PLAN-2');
   await form.locator('[name="name"]').fill('Renovación ficticia');
+  await form.getByText('Agregar otros datos ahora · opcional', {exact:true}).click();
   await form.getByText('RFI · completar cuando corresponda', {exact: true}).click();
   await form.locator('[name="rfiId"]').fill('  rfi-qa-1  ');
   await form.getByText('Licitación · completar cuando corresponda', {exact: true}).click();
@@ -94,6 +104,7 @@ try {
   await form.locator('[name="serviceKey"]').fill('Licencias QA');
   await form.getByRole('button', {name: 'Guardar proceso'}).click();
   await page.locator('#dialog').waitFor({state: 'hidden'});
+  await page.getByRole('row').filter({hasText: 'QA-PLAN-3'}).getByText('Idea / necesidad').waitFor();
   await page.locator('details.advanced summary').first().click();
   const servicio = page.locator('select[data-filter="serviceKey"]');
   assert.equal(await servicio.locator('option').count(), 3);

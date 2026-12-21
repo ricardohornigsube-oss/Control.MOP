@@ -15,6 +15,13 @@
     ['rfiDecisionOwner', 'Responsable que propone la decisión', 'text', 200],
   ];
   const normalizar = valor => String(valor || '').trim().toLocaleLowerCase('es');
+  function abrirDetalles(elemento) {
+    let detalle = elemento?.closest('details');
+    while (detalle) {
+      detalle.open = true;
+      detalle = detalle.parentElement?.closest('details');
+    }
+  }
   function agregarFuentes(destino) {
     const nota = document.createElement('p');
     nota.append('Referencias para revisión; reglas orientativas verificadas en diciembre de 2026: ');
@@ -164,6 +171,31 @@
     nombre.addEventListener('input', revisarSimilares);
     servicio.addEventListener('input', revisarSimilares);
     revisarSimilares();
+    if (!proceso.id) {
+      formulario.elements.stage.value = 'Idea / necesidad';
+      formulario.elements.status.value = 'En preparación';
+      const introduccion = document.querySelector('#dialogcontent h2 + p');
+      if (introduccion) introduccion.textContent = 'Ingresa el ID y el nombre. Puedes agregar los demás antecedentes después de crear la iniciativa.';
+      const grid = formulario.querySelector('.formgrid');
+      const basicos = new Set(['id','name','serviceKey','owner'].map(
+        nombreCampo => formulario.elements[nombreCampo]?.closest('label')));
+      basicos.add(aviso);
+      const extra = document.createElement('details');
+      extra.className = 'full';
+      extra.id = 'proceso-datos-opcionales';
+      const encabezado = document.createElement('summary');
+      encabezado.textContent = 'Agregar otros datos ahora · opcional';
+      const descripcion = document.createElement('p');
+      descripcion.textContent = 'La iniciativa comienza en “Idea / necesidad” y “En preparación”. Puedes cambiar estos datos, añadir documentos y completar RFI, licitación o contrato más adelante.';
+      const contenido = document.createElement('div');
+      contenido.className = 'formgrid';
+      for (const elemento of [...grid.children]) {
+        if (!basicos.has(elemento)) contenido.append(elemento);
+      }
+      extra.append(encabezado, descripcion, contenido);
+      grid.append(extra);
+    }
+    formulario.addEventListener('invalid', evento => abrirDetalles(evento.target), true);
 
     // Validación local de la cartera cargada en esta pestaña. No sincroniza equipos.
     formulario.addEventListener('submit', evento => {
@@ -173,6 +205,7 @@
       if (montoError) {
         evento.preventDefault();
         evento.stopImmediatePropagation();
+        abrirDetalles(monto);
         const error = document.querySelector('#formerror');
         error.textContent = montoError;
         error.focus();
@@ -181,6 +214,7 @@
       if (datos.get('rfiDecision') && (!String(datos.get('rfiDecisionReason') || '').trim() || !String(datos.get('rfiDecisionOwner') || '').trim())) {
         evento.preventDefault();
         evento.stopImmediatePropagation();
+        abrirDetalles(decision);
         const error = document.querySelector('#formerror');
         error.textContent = 'Para registrar la decisión sobre RFI, completa su fundamento y el responsable que la propone.';
         error.focus();
@@ -195,6 +229,7 @@
         if (repetido) {
           evento.preventDefault();
           evento.stopImmediatePropagation();
+          abrirDetalles(formulario.elements[campo]);
           const error = document.querySelector('#formerror');
           error.textContent = `El ID de ${descripcion} ya está asociado a otro proceso en esta cartera. Revisa el identificador.`;
           error.focus();

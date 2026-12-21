@@ -18,6 +18,7 @@ try {
     }
     await page.locator('#nav button').filter({hasText:'Inicio'}).click();
     await page.locator('button[data-act="new"]').first().click();
+    await page.getByText('Agregar otros datos ahora · opcional',{exact:true}).click();
     await page.getByText('Planificación inicial · opcional',{exact:true}).click();
     await page.locator('#processform [name="needObjective"]').waitFor({state:'visible'});
     await page.locator('#processform [name="pacReference"]').waitFor({state:'visible'});
@@ -29,6 +30,9 @@ try {
     await page.locator('#processform [name="id"]').fill('QA-UX-PUBLICA');
     await page.locator('#processform [name="name"]').fill('Proceso ficticio de navegación');
     await page.locator('#processform [name="serviceKey"]').fill('Servicio ficticio');
+    assert.equal(await page.locator('#processform [name="rfiId"]').isVisible(),false);
+    assert.equal(await page.locator('#processform [name="stage"]').inputValue(),'Idea / necesidad');
+    assert.equal(await page.locator('#processform [name="status"]').inputValue(),'En preparación');
     await page.locator('#processform').getByRole('button',{name:'Guardar proceso'}).click();
     await page.locator('#dialog').waitFor({state:'hidden'});
     await page.locator('#nav button').filter({hasText:'Cartera'}).click();
