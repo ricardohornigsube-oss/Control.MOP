@@ -131,6 +131,24 @@ try {
   assert.match(await primera.innerText(), /400/);
   assert.match(await segunda.innerText(), /3\.000/);
   assert.match(await segunda.innerText(), /1\.200/);
+  const principales = ['Resumen','RFI','Licitación','Contrato y operación','Finanzas','Continuidad'];
+  const adicionales = ['Cronograma','Validaciones','Documentos','Bitácora completa',
+    'Registros','Trazabilidad','Libro de implementación','Servicio y renovaciones'];
+  for (const tamano of [{width:1440,height:900}, {width:390,height:844}]) {
+    await page.setViewportSize(tamano);
+    for (const seccion of [...principales, ...adicionales]) {
+      if (adicionales.includes(seccion) && !await page.locator('.more-sections').evaluate(el => el.open)) {
+        await page.getByText('Más secciones del expediente', {exact:true}).click();
+      }
+      const boton = page.locator('button[role="tab"]').filter({hasText:seccion});
+      await boton.click();
+      assert.equal(await page.locator('button[role="tab"]').filter({hasText:seccion}).getAttribute('aria-selected'), 'true', seccion);
+    }
+    assert.equal(await page.locator('button[role="tab"]').count(), 14);
+  }
+  await page.locator('button[role="tab"][data-tab="Resumen"]').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('button[role="tab"][data-tab="Resumen"]').getAttribute('aria-selected'), 'true');
   assert.deepEqual(errores, []);
   await context.close();
   console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
