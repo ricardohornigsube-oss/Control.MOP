@@ -10,6 +10,9 @@
     ['continuityImpact', 'Riesgo si la contratación se retrasa', 'textarea', 2000],
     ['purchaseMethod', 'Mecanismo de compra propuesto', 'text', 200],
     ['purchaseReason', 'Fundamento preliminar y responsable de la propuesta', 'textarea', 2000],
+    ['marketAnalysis', 'Análisis técnico y económico o referencia de respaldo', 'textarea', 2000],
+    ['rfiDecisionReason', 'Fundamento de la decisión sobre consulta al mercado', 'textarea', 2000],
+    ['rfiDecisionOwner', 'Responsable que propone la decisión', 'text', 200],
   ];
   const normalizar = valor => String(valor || '').trim().toLocaleLowerCase('es');
 
@@ -26,6 +29,23 @@
     aclaracion.textContent = 'Antecedentes internos. La referencia PAC no acredita disponibilidad presupuestaria; el mecanismo propuesto requiere revisión de Abastecimiento.';
     const rejilla = document.createElement('div');
     rejilla.className = 'formgrid';
+    const decisionLabel = document.createElement('label');
+    decisionLabel.textContent = 'Consulta al mercado / RFI · decisión preliminar';
+    const decision = document.createElement('select');
+    decision.name = 'rfiDecision';
+    for (const [valor, texto] of [['', 'Por evaluar'], ['prevista', 'Se prevé realizar consulta'], ['no-prevista', 'No se prevé consulta']]) {
+      const opcion = document.createElement('option');
+      opcion.value = valor;
+      opcion.textContent = texto;
+      decision.append(opcion);
+    }
+    decision.value = proceso.rfiDecision || '';
+    decisionLabel.append(decision);
+    rejilla.append(decisionLabel);
+    const decisionAviso = document.createElement('p');
+    decisionAviso.className = 'notice full';
+    decisionAviso.textContent = 'Decisión interna preliminar: Abastecimiento y Jurídica deben verificar requisitos aplicables. El análisis de mercado puede ser exigible aun cuando no se publique un RFI.';
+    rejilla.append(decisionAviso);
     for (const [nombre, etiqueta, tipo, limite] of campos) {
       const label = document.createElement('label');
       label.textContent = etiqueta;
@@ -68,6 +88,14 @@
     formulario.addEventListener('submit', evento => {
       const datos = new FormData(formulario);
       const actual = normalizar(proceso.id);
+      if (datos.get('rfiDecision') && (!String(datos.get('rfiDecisionReason') || '').trim() || !String(datos.get('rfiDecisionOwner') || '').trim())) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        const error = document.querySelector('#formerror');
+        error.textContent = 'Para registrar la decisión sobre RFI, completa su fundamento y el responsable que la propone.';
+        error.focus();
+        return;
+      }
       for (const [campo, descripcion] of [['rfiId', 'RFI'], ['mp', 'licitación']]) {
         const identificador = normalizar(datos.get(campo));
         if (!identificador) continue;
@@ -101,6 +129,11 @@
     const aviso = document.createElement('p');
     aviso.textContent = 'Datos internos informados. La referencia PAC no confirma disponibilidad ni constituye un compromiso contractual.';
     const lista = document.createElement('dl');
+    const decisionTitulo = document.createElement('dt');
+    decisionTitulo.textContent = 'Consulta al mercado / RFI · decisión preliminar';
+    const decisionDetalle = document.createElement('dd');
+    decisionDetalle.textContent = ({prevista:'Se prevé realizar consulta', 'no-prevista':'No se prevé consulta'})[proceso.rfiDecision] || 'Por evaluar';
+    lista.append(decisionTitulo, decisionDetalle);
     for (const [nombre, etiqueta] of campos) {
       const termino = document.createElement('dt');
       termino.textContent = etiqueta;

@@ -1,5 +1,9 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+execFileSync(process.execPath, [fileURLToPath(new URL('./pac-fechas.cjs', import.meta.url))], {stdio:'inherit'});
 
 const browser = await chromium.launch({headless: true});
 try {
@@ -27,6 +31,12 @@ try {
   await form.locator('[name="continuityImpact"]').fill('Riesgo ficticio');
   await form.locator('[name="purchaseMethod"]').fill('Revisión pendiente');
   await form.locator('[name="purchaseReason"]').fill('Fundamento ficticio');
+  await form.locator('[name="rfiDecision"]').selectOption('no-prevista');
+  await form.getByRole('button', {name: 'Guardar proceso'}).click();
+  await page.getByText(/completa su fundamento y el responsable/).waitFor();
+  await form.locator('[name="marketAnalysis"]').fill('Análisis de mercado ficticio');
+  await form.locator('[name="rfiDecisionReason"]').fill('Antecedentes suficientes para la prueba');
+  await form.locator('[name="rfiDecisionOwner"]').fill('Responsable ficticio');
   await form.getByRole('button', {name: 'Guardar proceso'}).click();
   await page.locator('#dialog').waitFor({state: 'hidden'});
   await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
@@ -35,9 +45,13 @@ try {
   const panel = page.locator('[aria-label="Planificación inicial"]');
   await panel.getByText('Mejorar conectividad ficticia', {exact: true}).waitFor();
   await panel.getByText('PAC-QA', {exact: true}).waitFor();
+  await panel.getByText('No se prevé consulta', {exact: true}).waitFor();
+  await panel.getByText('Análisis de mercado ficticio', {exact: true}).waitFor();
   await page.locator('button[data-act="edit"]').click();
   await form.getByText('Planificación inicial · opcional', {exact: true}).click();
   assert.equal(await form.locator('[name="needSites"]').inputValue(), 'Sede QA');
+  assert.equal(await form.locator('[name="rfiDecision"]').inputValue(), 'no-prevista');
+  assert.equal(await form.locator('[name="rfiDecisionOwner"]').inputValue(), 'Responsable ficticio');
   await form.locator('[name="needSites"]').fill('Sede QA actualizada');
   await form.getByRole('button', {name: 'Guardar proceso'}).click();
   await page.locator('#dialog').waitFor({state: 'hidden'});
