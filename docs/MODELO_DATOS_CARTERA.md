@@ -4,6 +4,24 @@ Estado: primer incremento de diseño y validador puro, para datos ficticios.
 No está conectado a la página pública ni sustituye su almacenamiento.
 No se ha migrado, modificado ni borrado información existente.
 
+## Esquema SQL experimental
+
+`aplicacion/base_datos/postgresql/001_cartera_objetivo.sql` crea tablas nuevas
+con prefijo `cartera_` en el `search_path` indicado por quien lo ejecute.
+Está destinado exclusivamente a un esquema temporal de prueba: no debe
+aplicarse al esquema actual ni a una base institucional. No copia datos ni
+conecta el servidor. Las pruebas lo aplican dos veces en un esquema aleatorio,
+usan datos ficticios y eliminan únicamente ese esquema temporal al terminar.
+
+Las claves foráneas protegen relaciones entre servicios, iniciativas, RFI,
+contratos, ítems, eventos, presupuesto, versiones y revisiones. Faltan reglas
+transaccionales para ciclos de más de un paso, ajuste que deje presupuesto
+negativo, saldos acumulados y autorizaciones. El SQL usa comparación exacta
+de identificadores, mientras el validador Python usa comparación sin
+mayúsculas ni espacios extremos: esa diferencia debe resolverse antes de
+conectar el sistema o migrar. El esquema no ofrece control de acceso,
+almacenamiento de archivos, historia de cambios ni conciliación oficial.
+
 ## Propósito
 
 Cada servicio mantiene su historial de iniciativas y renovaciones. Cada
