@@ -81,6 +81,48 @@
     tipo.addEventListener('change', actualizarCampos);
     cuota.addEventListener('change', actualizarOrigen);
     form.addEventListener('invalid', e => { const panel = e.target.closest('details'); if (panel) panel.open = true; }, true);
+    // Control complementario por documento: sumar pagos netos y notas de crédito
+    // de la misma factura, no solo los totales de toda la cuota.
+    form.addEventListener('submit', e => {
+      const datos = Object.fromEntries(new FormData(form));
+      const existentes = records.filter(x => x.processId === selected);
+      const dependientes = registro.id ? existentes.filter(x => x.sourceId === registro.id) : [];
+      if (dependientes.length && (datos.type !== registro.type || datos.installmentId !== (registro.installmentId || ''))) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        alert('Este registro tiene movimientos vinculados. No se puede cambiar su tipo ni su cuota.');
+        return;
+      }
+      const financieros = ['Factura','Nota de crédito','Pago','Reverso'];
+      if (!financieros.includes(datos.type) && !financieros.includes(registro.type)) return;
+      const nuevo = {...registro, ...datos, id: registro.id || '__nuevo_movimiento__', processId: selected};
+      const simulados = existentes.filter(x => x.id !== registro.id).concat(nuevo);
+      const afectadas = new Set();
+      function identificarFactura(x, lista) {
+        if (!x) return;
+        if (x.type === 'Factura') afectadas.add(x.id);
+        if (['Pago','Nota de crédito'].includes(x.type) && x.sourceId) afectadas.add(x.sourceId);
+        if (x.type === 'Reverso') {
+          const pago = lista.find(y => y.id === x.sourceId && y.type === 'Pago');
+          if (pago?.sourceId) afectadas.add(pago.sourceId);
+        }
+      }
+      identificarFactura(registro, existentes); identificarFactura(nuevo, simulados);
+      for (const id of afectadas) {
+        const factura = simulados.find(x => x.id === id && x.type === 'Factura');
+        if (!factura) continue; // La validación existente informa referencias ausentes.
+        const pagos = simulados.filter(x => x.sourceId === id && x.type === 'Pago');
+        const notas = simulados.filter(x => x.sourceId === id && x.type === 'Nota de crédito');
+        const ids = new Set(pagos.map(x => x.id));
+        const reversos = simulados.filter(x => x.type === 'Reverso' && ids.has(x.sourceId));
+        const suma = lista => lista.reduce((total, x) => total + Number(x.amount || 0), 0);
+        const aplicado = suma(pagos) - suma(reversos) + suma(notas);
+        if (!Number.isSafeInteger(aplicado) || aplicado > Number(factura.amount)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          alert('Los pagos netos y notas de crédito asociados superarían el monto de esta factura. Revise los movimientos vinculados.');
+          return;
+        }
+      }
+    }, true);
     actualizarTipos(true);
   };
 })();
