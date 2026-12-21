@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 execFileSync(process.execPath, [fileURLToPath(new URL('./pac-fechas.cjs', import.meta.url))], {stdio:'inherit'});
+execFileSync(process.execPath, [fileURLToPath(new URL('./orientacion-compra.cjs', import.meta.url))], {stdio:'inherit'});
 
 const browser = await chromium.launch({headless: true});
 try {
@@ -23,6 +24,11 @@ try {
   await form.getByText('Licitación · completar cuando corresponda', {exact: true}).click();
   await form.locator('[name="mp"]').fill('LIC-QA-1');
   await form.getByText('Planificación inicial · opcional', {exact: true}).click();
+  await form.locator('[name="purchaseRoute"]').selectOption('licitacion_publica');
+  await form.locator('[name="serviceNature"]').selectOption('recurrente');
+  await form.locator('[name="tenderComplexity"]').selectOption('alta');
+  await form.locator('[name="amountUtm"]').fill('5000,0001');
+  await form.locator('[aria-label="Orientación de contratación"]').getByText(/Sobre 5.000 UTM/).waitFor();
   await form.locator('[name="needObjective"]').fill('Mejorar conectividad ficticia');
   await form.locator('[name="needSites"]').fill('Sede QA');
   await form.locator('[name="needDate"]').fill('2027-10-01');
@@ -45,11 +51,16 @@ try {
   const panel = page.locator('[aria-label="Planificación inicial"]');
   await panel.getByText('Mejorar conectividad ficticia', {exact: true}).waitFor();
   await panel.getByText('PAC-QA', {exact: true}).waitFor();
+  await panel.getByText('Licitación pública', {exact: true}).waitFor();
+  await panel.getByText('Servicio recurrente', {exact: true}).waitFor();
+  await panel.getByText('5000,0001', {exact: true}).waitFor();
   await panel.getByText('No se prevé consulta', {exact: true}).waitFor();
   await panel.getByText('Análisis de mercado ficticio', {exact: true}).waitFor();
   await page.locator('button[data-act="edit"]').click();
   await form.getByText('Planificación inicial · opcional', {exact: true}).click();
   assert.equal(await form.locator('[name="needSites"]').inputValue(), 'Sede QA');
+  assert.equal(await form.locator('[name="purchaseRoute"]').inputValue(), 'licitacion_publica');
+  assert.equal(await form.locator('[name="amountUtm"]').inputValue(), '5000,0001');
   assert.equal(await form.locator('[name="rfiDecision"]').inputValue(), 'no-prevista');
   assert.equal(await form.locator('[name="rfiDecisionOwner"]').inputValue(), 'Responsable ficticio');
   await form.locator('[name="needSites"]').fill('Sede QA actualizada');
