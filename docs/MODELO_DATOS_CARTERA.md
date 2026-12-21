@@ -59,8 +59,14 @@ asignación a contrato validada antes de migrar. La inspección señala esa
 necesidad para cada movimiento y nunca declara el respaldo apto para importar.
 El informe no incluye el contenido de archivos ni nombres de personas o
 servicios; sí puede contener identificadores de procesos o registros que deben
-protegerse. No verifica integridad de archivos, montos acumulados ni permisos.
+protegerse. No verifica integridad de archivos ni permisos.
 Ningún respaldo se carga o modifica automáticamente.
+
+La inspección controla pagos, créditos y reversos acumulados por factura
+cuando los datos, referencias, fecha y moneda declarada son suficientes.
+Si falta moneda o existe una cadena incompleta, se informa como parcial y no
+se presenta como validada; si hay IDs de registro duplicados, no se evalúan
+acumulados. El análisis no confirma la moneda real ni acredita conciliación.
 
 `base_datos/postgresql/comparar_rc5_objetivo.py` compara un respaldo con
 iniciativas y movimientos de un destino SQL mediante mapas explícitos

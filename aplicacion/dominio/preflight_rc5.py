@@ -3,7 +3,7 @@
 No importa, modifica ni declara aptos datos institucionales. No devuelve
 contenido de archivos ni nombres de servicios o personas en su informe.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date
 import re
 
@@ -37,6 +37,96 @@ def _importe(valor):
     return numero if 0 <= numero <= MAX_ENTERO_SEGURO_JS else None
 
 
+def _moneda_declarada(registro):
+    moneda = registro.get('currency') or registro.get('moneda')
+    if not isinstance(moneda, str):
+        return ''
+    moneda = moneda.strip().upper()
+    return moneda if len(moneda) == 3 and moneda.isascii() and moneda.isalpha() else ''
+
+
+def _control_acumulado(registros, por_registro, por_proceso, advertir, ids_duplicados):
+    """Control conservador: no concluye sobre cadenas con datos incompletos."""
+    if ids_duplicados:
+        return {'estado':'no_evaluado_ids_invalidos', 'facturas_revisadas':0,
+                'facturas_incompletas':0, 'cadenas_no_asociadas':0}
+    grupos = {}
+    for registro in registros:
+        if registro.get('type') != 'Factura':
+            continue
+        clave = _clave(registro.get('id'))
+        cuota = por_registro.get(_clave(registro.get('installmentId')))
+        completo = bool(_fecha_valida(registro.get('date')) and _importe(registro.get('amount')) is not None
+                        and _moneda_declarada(registro) and cuota and cuota.get('type') == 'Cuota planificada'
+                        and _clave(registro.get('processId')) in por_proceso
+                        and _clave(cuota.get('processId')) == _clave(registro.get('processId')))
+        grupos[clave] = {'factura':registro, 'completo':completo,
+                         'dias':defaultdict(lambda:[0, 0]), 'reversos':defaultdict(int)}
+    cadenas_no_asociadas = 0
+    for movimiento in registros:
+        tipo = movimiento.get('type')
+        if tipo not in ('Pago', 'Nota de crédito', 'Reverso'):
+            continue
+        origen = por_registro.get(_clave(movimiento.get('sourceId')))
+        factura = origen if tipo != 'Reverso' else (
+            por_registro.get(_clave(origen.get('sourceId'))) if origen and origen.get('type') == 'Pago' else None)
+        grupo = grupos.get(_clave(factura.get('id'))) if factura and factura.get('type') == 'Factura' else None
+        if not grupo:
+            cadenas_no_asociadas += 1
+            continue
+        monto = _importe(movimiento.get('amount'))
+        fecha = movimiento.get('date')
+        moneda = _moneda_declarada(movimiento)
+        origen_fecha = origen.get('date') if origen else None
+        valido = bool(origen and origen.get('type') == ORIGENES[tipo] and
+                      _clave(origen.get('processId')) == _clave(movimiento.get('processId')) and
+                      _clave(origen.get('installmentId')) == _clave(movimiento.get('installmentId')) and
+                      _clave(factura.get('processId')) == _clave(movimiento.get('processId')) and
+                      _clave(factura.get('installmentId')) == _clave(movimiento.get('installmentId')) and
+                      _clave(movimiento.get('installmentId')) and monto is not None and
+                      _fecha_valida(fecha) and _fecha_valida(origen_fecha) and fecha >= origen_fecha and
+                      moneda and moneda == _moneda_declarada(factura) and
+                      (tipo != 'Reverso' or (_moneda_declarada(origen) == moneda and
+                       _importe(origen.get('amount')) is not None)))
+        if not valido:
+            grupo['completo'] = False
+            advertir('cadena_financiera_incompleta_para_acumulados', 'registro',
+                     movimiento.get('id') if isinstance(movimiento.get('id'), str) else '')
+            continue
+        if tipo == 'Pago':
+            grupo['dias'][fecha][0] += monto
+        elif tipo == 'Nota de crédito':
+            grupo['dias'][fecha][1] += monto
+        else:
+            grupo['dias'][fecha][0] -= monto
+            grupo['reversos'][_clave(origen.get('id'))] += monto
+    revisadas = incompletas = 0
+    for grupo in grupos.values():
+        factura = grupo['factura']
+        identificador = factura.get('id', '')
+        if not grupo['completo']:
+            incompletas += 1
+            advertir('factura_incompleta_para_acumulados', 'registro', identificador)
+            continue
+        revisadas += 1
+        for pago_id, monto in grupo['reversos'].items():
+            if monto > _importe(por_registro[pago_id].get('amount')):
+                advertir('reversos_exceden_pago', 'registro', por_registro[pago_id].get('id', ''))
+        pagado = credito = 0
+        for fecha in sorted(grupo['dias']):
+            pagado += grupo['dias'][fecha][0]
+            credito += grupo['dias'][fecha][1]
+            if credito > _importe(factura.get('amount')):
+                advertir('creditos_exceden_factura', 'registro', identificador)
+                break
+            if pagado < 0 or pagado > _importe(factura.get('amount')) - credito:
+                advertir('pago_neto_excede_factura', 'registro', identificador)
+                break
+    return {'estado':'parcial' if incompletas or cadenas_no_asociadas else 'evaluado',
+            'facturas_revisadas':revisadas, 'facturas_incompletas':incompletas,
+            'cadenas_no_asociadas':cadenas_no_asociadas}
+
+
 def previsualizar_respaldo(copia):
     """Retorna conteos, totales declarados y alertas sin tocar origen ni destino."""
     if not isinstance(copia, dict) or copia.get('schema') != 'mop-rc5-prototype' or copia.get('version') != 1:
@@ -68,6 +158,7 @@ def previsualizar_respaldo(copia):
 
     por_proceso = indexar(procesos, 'proceso')
     por_registro = indexar(registros, 'registro')
+    ids_registro_invalidos = any(x['entidad'] == 'registro' and x['codigo'] in ('id_invalido','id_duplicado') for x in alertas)
     nombres_servicio = {}
     externos = {'rfiId': {}, 'mp': {}}
     for p in procesos:
@@ -163,11 +254,12 @@ def previsualizar_respaldo(copia):
         'versiones_con_contenido': sum(bool(r.get('fileContent')) for r in registros),
     }
     planes = sum(len(p.get('pacPlanes')) for p in procesos if isinstance(p.get('pacPlanes'), dict))
+    acumulados = _control_acumulado(registros, por_registro, por_proceso, advertir, ids_registro_invalidos)
     return {
         'procesos': len(procesos), 'registros': len(registros),
         'servicios_por_nombre_no_confirmados': len(nombres_servicio),
         'tipos_registro': dict(sorted(tipos.items())), 'planes_pac': planes,
-        'documentos': documentos, 'finanzas_declaradas': totales,
+        'documentos': documentos, 'finanzas_declaradas': totales, 'control_acumulado': acumulados,
         'alertas': alertas, 'apto_para_importar': False,
         'observacion': 'Revisión de solo lectura: los montos son declarados y no prueban pagos ni conciliación oficial.',
     }

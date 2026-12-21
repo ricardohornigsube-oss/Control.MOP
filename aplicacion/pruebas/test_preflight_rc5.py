@@ -75,6 +75,46 @@ class TestPreflightRC5(unittest.TestCase):
         copia['records'][1]['amount'] = True
         self.assertEqual(previsualizar_respaldo(copia)['finanzas_declaradas']['Factura']['excluidos'], 1)
 
+    def test_alerta_pago_y_credito_acumulados_sobre_factura(self):
+        copia = copia_qa()
+        for r in copia['records'][1:]:
+            r['currency'] = 'CLP'
+        copia['records'].append({'id':'PG2','processId':'QA-A','type':'Pago','date':'2026-03-02',
+                                 'amount':700,'currency':'CLP','installmentId':'Q1','sourceId':'F1'})
+        resultado = previsualizar_respaldo(copia)
+        self.assertEqual(resultado['control_acumulado']['facturas_revisadas'], 1)
+        self.assertIn('pago_neto_excede_factura', [x['codigo'] for x in resultado['alertas']])
+        copia['records'].pop()
+        copia['records'].append({'id':'NC','processId':'QA-A','type':'Nota de crédito','date':'2026-03-02',
+                                 'amount':1100,'currency':'CLP','installmentId':'Q1','sourceId':'F1'})
+        self.assertIn('creditos_exceden_factura', [x['codigo'] for x in previsualizar_respaldo(copia)['alertas']])
+
+    def test_reverso_excesivo_y_reverso_valido(self):
+        copia = copia_qa()
+        for r in copia['records'][1:]:
+            r['currency'] = 'CLP'
+        copia['records'].append({'id':'REV','processId':'QA-A','type':'Reverso','date':'2026-03-02',
+                                 'amount':401,'currency':'CLP','installmentId':'Q1','sourceId':'PG1'})
+        self.assertIn('reversos_exceden_pago', [x['codigo'] for x in previsualizar_respaldo(copia)['alertas']])
+        copia['records'][-1]['amount'] = 200
+        resultado = previsualizar_respaldo(copia)
+        self.assertEqual(resultado['control_acumulado']['estado'], 'evaluado')
+        self.assertNotIn('reversos_exceden_pago', [x['codigo'] for x in resultado['alertas']])
+
+    def test_no_concluye_con_moneda_o_cadena_incompleta(self):
+        copia = copia_qa()
+        resultado = previsualizar_respaldo(copia)
+        self.assertEqual(resultado['control_acumulado']['estado'], 'parcial')
+        self.assertEqual(resultado['control_acumulado']['facturas_incompletas'], 1)
+        self.assertIn('factura_incompleta_para_acumulados', [x['codigo'] for x in resultado['alertas']])
+        copia['records'][2]['sourceId'] = 'inexistente'
+        self.assertEqual(previsualizar_respaldo(copia)['control_acumulado']['cadenas_no_asociadas'], 1)
+
+    def test_ids_duplicados_impiden_control_acumulado(self):
+        copia = copia_qa()
+        copia['records'][2]['id'] = 'f1'
+        self.assertEqual(previsualizar_respaldo(copia)['control_acumulado']['estado'], 'no_evaluado_ids_invalidos')
+
 
 if __name__ == '__main__':
     unittest.main()
