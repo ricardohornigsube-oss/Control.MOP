@@ -24,6 +24,9 @@ class ModeloObjetivoPostgresTest(unittest.TestCase):
         with psycopg.connect(cls.dsn) as db:
             db.execute(migracion, prepare=False)
             db.execute(migracion, prepare=False)
+            controles = (ruta.parent / '002_controles_financieros.sql').read_text(encoding='utf-8')
+            db.execute(controles, prepare=False)
+            db.execute(controles, prepare=False)
 
     @classmethod
     def borrar_esquema_temporal(cls):
@@ -214,3 +217,41 @@ class ModeloObjetivoPostgresTest(unittest.TestCase):
         with self.assertRaises(ErrorModelo):
             registrar_evento_ficticio(self.dsn, {'id':'PG-SIN-ORIGEN','contrato_id':'C-CONC','tipo':'pago',
                 'fecha':'2026-02-04','monto':1,'moneda':'CLP'})
+
+    def test_sql_directo_rechaza_excesos_y_edicion(self):
+        self.db.execute("INSERT INTO cartera_eventos_financieros VALUES ('F-D','C1',NULL,'factura','2026-02-01',1000,'CLP',NULL,NULL)")
+        self.db.execute("INSERT INTO cartera_eventos_financieros VALUES ('P-D','C1',NULL,'pago','2026-02-02',700,'CLP','F-D','factura')")
+        self.assert_rechazado("INSERT INTO cartera_eventos_financieros VALUES ('P-EXCESO','C1',NULL,'pago','2026-02-03',301,'CLP','F-D','factura')")
+        self.assert_rechazado("INSERT INTO cartera_eventos_financieros VALUES ('NC-EXCESO','C1',NULL,'nota_credito','2026-02-03',301,'CLP','F-D','factura')")
+        self.assert_rechazado("INSERT INTO cartera_eventos_financieros VALUES ('REV-EXCESO','C1',NULL,'reverso','2026-02-03',701,'CLP','P-D','pago')")
+        self.assert_rechazado("UPDATE cartera_eventos_financieros SET monto=1 WHERE id='F-D'")
+        self.assert_rechazado("DELETE FROM cartera_eventos_financieros WHERE id='P-D'")
+        self.db.execute("INSERT INTO cartera_eventos_financieros VALUES ('REV-D','C1',NULL,'reverso','2026-02-03',200,'CLP','P-D','pago')")
+        self.db.execute("INSERT INTO cartera_eventos_financieros VALUES ('P-D2','C1',NULL,'pago','2026-02-04',500,'CLP','F-D','factura')")
+
+    def test_sql_directo_concurrente_no_excede_saldo(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from base_datos.postgresql.cartera_objetivo import cargar_cartera_ficticia
+        lote = {
+            'servicios':[{'id':'S-SQL','nombre':'Servicio QA'}],
+            'iniciativas':[{'id':'I-SQL','nombre':'Iniciativa QA','servicio_id':'S-SQL'}],
+            'procedimientos':[{'id':'P-SQL','iniciativa_id':'I-SQL','modalidad':'compra_agil'}],
+            'contratos':[{'id':'C-SQL','procedimiento_id':'P-SQL','moneda':'CLP','monto_original':1000,'inicio':'2026-01-01','termino':'2026-12-31'}],
+            'eventos_financieros':[{'id':'F-SQL','contrato_id':'C-SQL','tipo':'factura','fecha':'2026-02-01','monto':1000,'moneda':'CLP'}],
+        }
+        cargar_cartera_ficticia(self.dsn, lote)
+        barrera = Barrier(2)
+        def insertar(sufijo):
+            barrera.wait(timeout=10)
+            try:
+                with self.psycopg.connect(self.dsn) as db:
+                    db.execute("INSERT INTO cartera_eventos_financieros VALUES (%s,'C-SQL',NULL,'pago','2026-02-02',700,'CLP','F-SQL','factura')", ('PG-SQL-'+sufijo,))
+                return 'aceptado'
+            except self.psycopg.IntegrityError:
+                return 'rechazado'
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resultados = list(pool.map(insertar, ['1','2']))
+        self.assertCountEqual(resultados, ['aceptado','rechazado'])
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute("SELECT count(*),sum(monto) FROM cartera_eventos_financieros WHERE contrato_id='C-SQL' AND tipo='pago'").fetchone(), (1,700))

@@ -16,7 +16,7 @@ usan datos ficticios y eliminan únicamente ese esquema temporal al terminar.
 Las claves foráneas protegen relaciones entre servicios, iniciativas, RFI,
 contratos, ítems, eventos, presupuesto, versiones y revisiones. Faltan reglas
 transaccionales en la base para ciclos de más de un paso, ajuste que deje
-presupuesto negativo, saldos acumulados y autorizaciones. El SQL usa comparación exacta
+presupuesto negativo y autorizaciones. El SQL usa comparación exacta
 de identificadores, mientras el validador Python usa comparación sin
 mayúsculas ni espacios extremos: esa diferencia debe resolverse antes de
 conectar el sistema o migrar. El esquema no ofrece control de acceso,
@@ -35,15 +35,25 @@ factura, reversos acumulados por pago y orden de fechas. El saldo se evalúa
 al cierre de cada fecha: eventos del mismo día se consideran conjuntamente.
 No valida pagos sin factura asignada como si estuvieran conciliados. Estas
 reglas se aplican al cargar por el adaptador experimental, no están protegidas
-frente a escrituras directas SQL ni han sido aprobadas por el MOP.
+si la migración experimental 002 no está instalada. No han sido aprobadas
+por el MOP.
+
+La migración experimental `002_controles_financieros.sql` agrega controles
+en la base para escrituras directas: serializa eventos por contrato, exige
+origen para pagos y ajustes, revisa fechas y saldos acumulados y bloquea
+edición o eliminación de eventos financieros. Requiere `read committed`.
+Está destinada solo a una base vacía de prueba: no se ha integrado al servidor
+ni validado para datos existentes. Es necesario revisar con el MOP el flujo
+de corrección, ajuste y excepciones antes de cualquier uso institucional.
 
 Para registrar un evento individual, `registrar_evento_ficticio` bloquea el
 contrato, vuelve a leer sus movimientos y aplica el validador antes de
 insertar; exige documento de origen para pagos, notas de crédito y reversos.
 Una prueba ejecuta dos pagos simultáneos y comprueba que solo uno se acepte
 si ambos excederían el saldo. El bloqueo solo coordina escrituras que usan
-esta función: la carga por lotes y SQL directo aún pueden eludirlo. No hay
-identidad, permisos, idempotencia distribuida ni API pública implementados.
+esta función. La migración 002 añade controles en SQL cuando está instalada;
+no hay identidad, permisos, idempotencia distribuida ni API pública
+implementados.
 
 ## Inspección previa de un respaldo RC5
 
