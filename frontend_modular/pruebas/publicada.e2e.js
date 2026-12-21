@@ -21,6 +21,9 @@ try {
     await page.getByText('Planificación inicial · opcional',{exact:true}).click();
     await page.locator('#processform [name="needObjective"]').waitFor({state:'visible'});
     await page.locator('#processform [name="pacReference"]').waitFor({state:'visible'});
+    await page.locator('#processform [name="purchaseRoute"]').selectOption('licitacion_publica');
+    await page.locator('#processform [name="amountUtm"]').fill('5000,0001');
+    await page.locator('#processform [aria-label="Orientación de contratación"]').getByText(/Sobre 5.000 UTM/).waitFor();
     await page.locator('#processform').getByRole('button',{name:'Cancelar'}).click();
     assert.deepEqual(errores,[],'La página principal no debe lanzar excepciones en la navegación');
     await context.close();
