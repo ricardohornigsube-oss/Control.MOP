@@ -170,8 +170,9 @@ try {
       {id:'qa-cuota-a',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota A'},
       {id:'qa-cuota-b',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota B'},
       {id:'qa-factura-a',processId:'QA-PLAN-1',type:'Factura',detail:'Factura A',installmentId:'qa-cuota-a',amount:1000},
+      {id:'qa-factura-extra',processId:'QA-PLAN-1',type:'Factura',detail:'Factura adicional',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-b',processId:'QA-PLAN-1',type:'Factura',detail:'Factura B',installmentId:'qa-cuota-b',amount:1000},
-      {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',amount:100}
+      {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',sourceId:'qa-factura-a',amount:100}
     ]) store.put(r);
     await new Promise((resolve,reject) => {tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
     await refresh(); render();
@@ -180,9 +181,32 @@ try {
   await page.locator('#app button[data-act="addrecord"]').first().click();
   await actividad.locator('[name="type"]').selectOption('Pago');
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
-  assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-factura-a']);
+  assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-factura-a', 'qa-factura-extra']);
   await actividad.locator('[name="type"]').selectOption('Reverso');
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-pago-a']);
+  await actividad.locator('[name="type"]').selectOption('Nota de crédito');
+  await actividad.locator('[name="sourceId"]').selectOption('qa-factura-a');
+  await actividad.locator('[name="detail"]').fill('Nota excesiva ficticia');
+  await actividad.locator('[name="amount"]').fill('950');
+  assert.deepEqual(await actividad.evaluate(f => [...f.elements].filter(e => !e.checkValidity()).map(e => e.name || e.outerHTML)), []);
+  let avisoPendiente = page.waitForEvent('dialog', {timeout:5000}).then(async d => {const mensaje=d.message(); await d.accept(); return mensaje});
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  let aviso = await avisoPendiente;
+  assert.match(aviso, /pagos netos y notas de crédito/i);
+  assert.equal(await page.evaluate(() => records.some(r => r.detail === 'Nota excesiva ficticia')), false);
+  await actividad.locator('[name="detail"]').fill('Nota válida ficticia');
+  await actividad.locator('[name="amount"]').fill('800');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => records.some(r => r.detail === 'Nota válida ficticia' && r.sourceId === 'qa-factura-a')), true);
+  await page.evaluate(() => recordForm(records.find(r => r.id === 'qa-factura-a')));
+  await actividad.locator('[aria-label="Área del registro"]').selectOption('RFI');
+  await actividad.locator('[name="type"]').selectOption('RFI');
+  avisoPendiente = page.waitForEvent('dialog', {timeout:5000}).then(async d => {const mensaje=d.message(); await d.accept(); return mensaje});
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  aviso = await avisoPendiente;
+  assert.match(aviso, /tiene movimientos vinculados/i);
+  assert.equal(await page.evaluate(() => records.find(r => r.id === 'qa-factura-a').type), 'Factura');
   await actividad.getByRole('button', {name:'Cancelar'}).click();
   const principales = ['Resumen','RFI','Licitación','Contrato y operación','Finanzas','Continuidad'];
   const adicionales = ['Cronograma','Validaciones','Documentos','Bitácora completa',
