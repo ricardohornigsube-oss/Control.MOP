@@ -30,6 +30,24 @@ Una colisión o error SQL revierte el lote completo. No importa copias
 existentes ni autoriza el uso de datos reales. Los subtítulos deben coincidir
 exactamente en SQL: incompatibilidades se rechazan sin normalización silenciosa.
 
+## Inspección previa de un respaldo RC5
+
+`dominio/preflight_rc5.py` examina un respaldo recibido en memoria sin escribir
+datos. Cuenta procesos, registros, planes PAC y adjuntos; informa duplicados,
+referencias rotas, renovaciones entre servicios, ciclos, fechas y montos
+inválidos. Resume montos declarados por tipo y moneda declarada, sin convertir
+monedas ni presumir que una factura acredita pago. Las variantes del nombre
+del servicio son alertas, no una orden automática de fusionar servicios.
+
+Los movimientos financieros RC5 están asociados al proceso y requieren una
+asignación a contrato validada antes de migrar. La inspección señala esa
+necesidad para cada movimiento y nunca declara el respaldo apto para importar.
+El informe no incluye el contenido de archivos ni nombres de personas o
+servicios; sí puede contener identificadores de procesos o registros que deben
+protegerse. No verifica integridad de archivos, montos acumulados ni permisos.
+Todavía falta construir el mapeo revisable y la comparación del origen contra
+un destino PostgreSQL aislado. Ningún respaldo se carga o modifica automáticamente.
+
 ## Propósito
 
 Cada servicio mantiene su historial de iniciativas y renovaciones. Cada
