@@ -15,6 +15,23 @@
     ['rfiDecisionOwner', 'Responsable que propone la decisión', 'text', 200],
   ];
   const normalizar = valor => String(valor || '').trim().toLocaleLowerCase('es');
+  function agregarFuentes(destino) {
+    const nota = document.createElement('p');
+    nota.append('Referencias para revisión; reglas orientativas verificadas en diciembre de 2026: ');
+    for (const [texto, url] of [
+      ['Reglamento de Compras', 'https://www.bcn.cl/leychile/navegar?idNorma=1209290'],
+      ['Tipos de licitación', 'https://www.chilecompra.cl/2025/10/se-eliminan-los-tipos-de-licitacion-lq-y-h2-en-mercado-publico/'],
+      ['Compra Ágil', 'https://www.chilecompra.cl/ley-compra-agil/'],
+    ]) {
+      const enlace = document.createElement('a');
+      enlace.textContent = texto;
+      enlace.href = url;
+      enlace.target = '_blank';
+      enlace.rel = 'noopener noreferrer';
+      nota.append(enlace, document.createTextNode(' · '));
+    }
+    destino.append(nota);
+  }
 
   const formularioAnterior = processForm;
   processForm = function (proceso = {}) {
@@ -29,6 +46,42 @@
     aclaracion.textContent = 'Antecedentes internos. La referencia PAC no acredita disponibilidad presupuestaria; el mecanismo propuesto requiere revisión de Abastecimiento.';
     const rejilla = document.createElement('div');
     rejilla.className = 'formgrid';
+    const guia = window.mopOrientacionCompra;
+    function selector(nombre, etiqueta, opciones, valor) {
+      const label = document.createElement('label');
+      label.textContent = etiqueta;
+      const select = document.createElement('select');
+      select.name = nombre;
+      for (const [clave, texto] of opciones) {
+        const opcion = document.createElement('option');
+        opcion.value = clave;
+        opcion.textContent = texto;
+        select.append(opcion);
+      }
+      select.value = valor || '';
+      label.append(select);
+      rejilla.append(label);
+      return select;
+    }
+    const ruta = selector('purchaseRoute', 'Modalidad propuesta',
+      Object.entries(guia?.rutas || {'':'Por definir'}), proceso.purchaseRoute);
+    const naturaleza = selector('serviceNature', 'Tipo de necesidad',
+      [['','Por definir'],['unica','Compra única'],['recurrente','Servicio recurrente'],
+       ['mixta','Implementación y servicio recurrente']], proceso.serviceNature);
+    const complejidad = selector('tenderComplexity', 'Complejidad de evaluación preliminar',
+      [['','Por evaluar'],['alta','Alta / compleja'],['no_alta','No identificada como alta']],
+      proceso.tenderComplexity);
+    const montoLabel = document.createElement('label');
+    montoLabel.textContent = 'Monto total estimado en UTM';
+    const monto = document.createElement('input');
+    monto.type = 'text';
+    monto.inputMode = 'decimal';
+    monto.name = 'amountUtm';
+    monto.placeholder = 'Ej.: 1500,25';
+    monto.maxLength = 14;
+    monto.value = proceso.amountUtm || '';
+    montoLabel.append(monto);
+    rejilla.append(montoLabel);
     const decisionLabel = document.createElement('label');
     decisionLabel.textContent = 'Consulta al mercado / RFI · decisión preliminar';
     const decision = document.createElement('select');
@@ -58,6 +111,34 @@
       if (tipo === 'textarea') label.className = 'full';
       rejilla.append(label);
     }
+    const orientacion = document.createElement('section');
+    orientacion.className = 'notice full';
+    orientacion.setAttribute('aria-label', 'Orientación de contratación');
+    orientacion.setAttribute('aria-live', 'polite');
+    function mostrarOrientacion() {
+      orientacion.replaceChildren();
+      const titulo = document.createElement('strong');
+      titulo.textContent = 'Ruta preliminar · revisión institucional requerida';
+      orientacion.append(titulo);
+      const resultado = guia?.orientar({
+        purchaseRoute:ruta.value, amountUtm:monto.value, tenderComplexity:complejidad.value,
+        rfiDecision:decision.value, serviceNature:naturaleza.value,
+      });
+      const lista = document.createElement('ul');
+      for (const texto of resultado?.error ? [resultado.error] : resultado?.mensajes || ['Orientación no disponible.']) {
+        const elemento = document.createElement('li');
+        elemento.textContent = texto;
+        lista.append(elemento);
+      }
+      orientacion.append(lista);
+      agregarFuentes(orientacion);
+    }
+    for (const control of [ruta, naturaleza, complejidad, monto, decision]) {
+      control.addEventListener('input', mostrarOrientacion);
+      control.addEventListener('change', mostrarOrientacion);
+    }
+    mostrarOrientacion();
+    rejilla.append(orientacion);
     bloque.append(titulo, aclaracion, rejilla);
     formulario.querySelector('.formgrid').append(bloque);
     const aviso = document.createElement('p');
@@ -88,6 +169,15 @@
     formulario.addEventListener('submit', evento => {
       const datos = new FormData(formulario);
       const actual = normalizar(proceso.id);
+      const montoError = guia?.leerUtm(datos.get('amountUtm')).error;
+      if (montoError) {
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        const error = document.querySelector('#formerror');
+        error.textContent = montoError;
+        error.focus();
+        return;
+      }
       if (datos.get('rfiDecision') && (!String(datos.get('rfiDecisionReason') || '').trim() || !String(datos.get('rfiDecisionOwner') || '').trim())) {
         evento.preventDefault();
         evento.stopImmediatePropagation();
@@ -129,6 +219,18 @@
     const aviso = document.createElement('p');
     aviso.textContent = 'Datos internos informados. La referencia PAC no confirma disponibilidad ni constituye un compromiso contractual.';
     const lista = document.createElement('dl');
+    for (const [etiqueta, valor] of [
+      ['Modalidad propuesta', window.mopOrientacionCompra?.rutas[proceso.purchaseRoute] || 'Por definir'],
+      ['Tipo de necesidad', ({unica:'Compra única', recurrente:'Servicio recurrente', mixta:'Implementación y servicio recurrente'})[proceso.serviceNature] || 'Por definir'],
+      ['Monto estimado UTM', proceso.amountUtm || 'No informado'],
+      ['Complejidad preliminar', ({alta:'Alta / compleja', no_alta:'No identificada como alta'})[proceso.tenderComplexity] || 'Por evaluar'],
+    ]) {
+      const termino = document.createElement('dt');
+      termino.textContent = etiqueta;
+      const detalle = document.createElement('dd');
+      detalle.textContent = valor;
+      lista.append(termino, detalle);
+    }
     const decisionTitulo = document.createElement('dt');
     decisionTitulo.textContent = 'Consulta al mercado / RFI · decisión preliminar';
     const decisionDetalle = document.createElement('dd');
@@ -142,6 +244,19 @@
       lista.append(termino, detalle);
     }
     panel.append(titulo, aviso, lista);
+    const guia = window.mopOrientacionCompra?.orientar(proceso);
+    if (guia) {
+      const subtitulo = document.createElement('h4');
+      subtitulo.textContent = 'Ruta preliminar · validar con Abastecimiento y Jurídica';
+      const listaGuia = document.createElement('ul');
+      for (const texto of guia.error ? [guia.error] : guia.mensajes) {
+        const elemento = document.createElement('li');
+        elemento.textContent = texto;
+        listaGuia.append(elemento);
+      }
+      panel.append(subtitulo, listaGuia);
+      agregarFuentes(panel);
+    }
     destino.append(panel);
   };
 })();
