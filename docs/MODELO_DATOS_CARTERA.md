@@ -15,8 +15,8 @@ usan datos ficticios y eliminan únicamente ese esquema temporal al terminar.
 
 Las claves foráneas protegen relaciones entre servicios, iniciativas, RFI,
 contratos, ítems, eventos, presupuesto, versiones y revisiones. Faltan reglas
-transaccionales para ciclos de más de un paso, ajuste que deje presupuesto
-negativo, saldos acumulados y autorizaciones. El SQL usa comparación exacta
+transaccionales en la base para ciclos de más de un paso, ajuste que deje
+presupuesto negativo, saldos acumulados y autorizaciones. El SQL usa comparación exacta
 de identificadores, mientras el validador Python usa comparación sin
 mayúsculas ni espacios extremos: esa diferencia debe resolverse antes de
 conectar el sistema o migrar. El esquema no ofrece control de acceso,
@@ -29,6 +29,13 @@ referencias cuyos IDs no coinciden exactamente y no sobrescribe filas.
 Una colisión o error SQL revierte el lote completo. No importa copias
 existentes ni autoriza el uso de datos reales. Los subtítulos deben coincidir
 exactamente en SQL: incompatibilidades se rechazan sin normalización silenciosa.
+
+El validador previo controla pagos netos y notas de crédito acumulados por
+factura, reversos acumulados por pago y orden de fechas. El saldo se evalúa
+al cierre de cada fecha: eventos del mismo día se consideran conjuntamente.
+No valida pagos sin factura asignada como si estuvieran conciliados. Estas
+reglas se aplican al cargar por el adaptador experimental, no están protegidas
+frente a escrituras directas SQL ni han sido aprobadas por el MOP.
 
 ## Inspección previa de un respaldo RC5
 
@@ -53,8 +60,9 @@ origen → destino por proceso, servicio y movimiento. Ejecuta únicamente
 consultas en una transacción de solo lectura y señala faltantes o diferencias
 de nombre, servicio, continuidad, tipo, fecha, importe, moneda y origen
 financiero. Una moneda de origen no declarada se informa, no se adivina.
-El informe solo cubre registros mapeados, no detecta extras del destino ni
-compara documentos o saldos oficiales; devuelve siempre que no está apto para
+El informe cubre registros mapeados y cuenta movimientos financieros extra
+en esas iniciativas; no examina extras fuera de ellas ni compara documentos
+o saldos oficiales; devuelve siempre que no está apto para
 producción. Se requiere revisión humana del mapa y proteger sus identificadores.
 El respaldo no se transforma ni carga con esta comparación.
 
@@ -96,10 +104,10 @@ Las fechas usan AAAA-MM-DD; los importes son enteros no negativos en unidades
 mínimas de la moneda. El código de moneda y su exponente deben definirse con
 Finanzas antes de migrar: por ejemplo, pesos enteros para CLP; no convertir ni
 redondear montos históricos automáticamente. Tipo de evento determina su
-signo contable; el validador no calcula saldos ni demuestra que el pago sea
-oficial. No valida todavía imputaciones de un pago a varias facturas,
-disponibilidad presupuestaria, límites acumulados, autorizaciones o integridad
-de documentos.
+signo contable; el validador calcula saldos internos solo para comprobar límites
+y no demuestra que el pago sea oficial. No valida todavía imputaciones de un
+pago a varias facturas, disponibilidad presupuestaria, autorizaciones o
+integridad de documentos.
 
 Cada presupuesto declarado se identifica por año, subtítulo, fuente y moneda;
 sus ajustes son registros separados, positivos o negativos, con fecha y

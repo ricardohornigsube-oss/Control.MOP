@@ -153,6 +153,27 @@ class ModeloObjetivoPostgresTest(unittest.TestCase):
         codigos = [x['codigo'] for x in comparar_rc5_objetivo(self.dsn, respaldo, mapa)['incidencias']]
         self.assertIn('monto_invalido_o_diferente', codigos)
         self.assertIn('moneda_diferente', codigos)
+        with self.psycopg.connect(self.dsn) as db:
+            db.execute("INSERT INTO cartera_eventos_financieros VALUES ('F-EXTRA','C-CMP',NULL,'factura','2026-02-05',50,'CLP',NULL,NULL)")
+        informe_extra = comparar_rc5_objetivo(self.dsn, respaldo, mapa)
+        self.assertEqual(informe_extra['movimientos_extra_en_iniciativas_mapeadas'], 1)
+        self.assertIn('movimientos_destino_no_mapeados', [x['codigo'] for x in informe_extra['incidencias']])
         with self.assertRaises(ValueError):
             comparar_rc5_objetivo(self.dsn, respaldo, {'iniciativas':mapa['iniciativas'],
                 'servicios':mapa['servicios'], 'eventos':{'F':'F-CMP','PG':'F-CMP'}})
+
+    def test_lote_rechaza_pago_excesivo_sin_escrituras(self):
+        from base_datos.postgresql.cartera_objetivo import cargar_cartera_ficticia
+        from dominio.modelo_cartera import ErrorModelo
+        lote = {
+            'servicios':[{'id':'S-EXC','nombre':'Prueba ficticia'}],
+            'iniciativas':[{'id':'I-EXC','nombre':'Prueba','servicio_id':'S-EXC'}],
+            'procedimientos':[{'id':'P-EXC','iniciativa_id':'I-EXC','modalidad':'compra_agil'}],
+            'contratos':[{'id':'C-EXC','procedimiento_id':'P-EXC','moneda':'CLP','monto_original':1000,'inicio':'2026-01-01','termino':'2026-12-31'}],
+            'eventos_financieros':[{'id':'F-EXC','contrato_id':'C-EXC','tipo':'factura','fecha':'2026-02-01','monto':1000,'moneda':'CLP'},
+                {'id':'PG-EXC','contrato_id':'C-EXC','tipo':'pago','fecha':'2026-02-02','monto':1001,'moneda':'CLP','origen_id':'F-EXC'}],
+        }
+        with self.assertRaisesRegex(ErrorModelo, 'pago neto acumulado'):
+            cargar_cartera_ficticia(self.dsn, lote)
+        with self.psycopg.connect(self.dsn) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM cartera_servicios WHERE id='S-EXC'").fetchone()[0], 0)

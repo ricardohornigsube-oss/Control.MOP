@@ -93,6 +93,59 @@ class TestModeloCartera(unittest.TestCase):
         with self.assertRaises(ErrorModelo):
             validar_cartera(caso)
 
+    def test_rechaza_pagos_acumulados_superiores_a_factura(self):
+        caso = datos()
+        caso['eventos_financieros'][1]['monto'] = 50000
+        with self.assertRaisesRegex(ErrorModelo, 'pago neto acumulado'):
+            validar_cartera(caso)
+        caso = datos()
+        caso['eventos_financieros'].append(
+            {'id':'PAGO-2', 'contrato_id':'C-1', 'tipo':'pago', 'origen_id':'F-1',
+             'fecha':'2026-03-02', 'monto':21000, 'moneda':'CLP'})
+        with self.assertRaisesRegex(ErrorModelo, 'pago neto acumulado'):
+            validar_cartera(caso)
+
+    def test_nota_credito_reduce_saldo_y_no_supera_factura(self):
+        caso = datos()
+        caso['eventos_financieros'].append(
+            {'id':'NC-1', 'contrato_id':'C-1', 'tipo':'nota_credito', 'origen_id':'F-1',
+             'fecha':'2026-03-02', 'monto':21000, 'moneda':'CLP'})
+        with self.assertRaisesRegex(ErrorModelo, 'pago neto acumulado'):
+            validar_cartera(caso)
+        caso['eventos_financieros'][-1]['monto'] = 41000
+        with self.assertRaisesRegex(ErrorModelo, 'notas de crédito'):
+            validar_cartera(caso)
+
+    def test_reverso_libera_saldo_y_limita_total_por_pago(self):
+        caso = datos()
+        caso['eventos_financieros'].extend([
+            {'id':'REV-1', 'contrato_id':'C-1', 'tipo':'reverso', 'origen_id':'PAGO-1',
+             'fecha':'2026-03-02', 'monto':10000, 'moneda':'CLP'},
+            {'id':'PAGO-2', 'contrato_id':'C-1', 'tipo':'pago', 'origen_id':'F-1',
+             'fecha':'2026-03-03', 'monto':30000, 'moneda':'CLP'},
+        ])
+        validar_cartera(caso)
+        caso['eventos_financieros'][-2]['monto'] = 21000
+        with self.assertRaisesRegex(ErrorModelo, 'reversos acumulados'):
+            validar_cartera(caso)
+
+    def test_reverso_posterior_no_oculta_exceso_anterior(self):
+        caso = datos()
+        caso['eventos_financieros'][1]['monto'] = 50000
+        caso['eventos_financieros'].append(
+            {'id':'REV-1', 'contrato_id':'C-1', 'tipo':'reverso', 'origen_id':'PAGO-1',
+             'fecha':'2026-03-02', 'monto':10000, 'moneda':'CLP'})
+        with self.assertRaisesRegex(ErrorModelo, 'pago neto acumulado'):
+            validar_cartera(caso)
+        caso['eventos_financieros'][-1]['fecha'] = '2026-03-01'
+        validar_cartera(caso)  # Mismo día: se evalúa el saldo neto de la fecha.
+
+    def test_rechaza_movimiento_anterior_a_origen(self):
+        caso = datos()
+        caso['eventos_financieros'][1]['fecha'] = '2026-02-27'
+        with self.assertRaisesRegex(ErrorModelo, 'anterior a su documento'):
+            validar_cartera(caso)
+
     def test_presupuesto_ajuste_asignacion_y_alerta(self):
         caso = datos()
         caso['presupuestos'] = [{'id':'B-1', 'ano':2026, 'subtitulo':'29.06',

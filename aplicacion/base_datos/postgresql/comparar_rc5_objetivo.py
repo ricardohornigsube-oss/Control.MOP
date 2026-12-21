@@ -58,6 +58,14 @@ def comparar_rc5_objetivo(dsn, respaldo, correspondencias):
                JOIN cartera_contratos c ON c.id=e.contrato_id
                JOIN cartera_procedimientos p ON p.id=c.procedimiento_id
                WHERE e.id = ANY(%s)''', (list(eventos.values()),)).fetchall()
+        extras = db.execute(
+            '''SELECT count(*) FROM cartera_eventos_financieros e
+               JOIN cartera_contratos c ON c.id=e.contrato_id
+               JOIN cartera_procedimientos p ON p.id=c.procedimiento_id
+               WHERE p.iniciativa_id = ANY(%s)
+                 AND e.tipo IN ('factura','nota_credito','pago','reverso')
+                 AND NOT (e.id = ANY(%s))''',
+            (list(iniciativas.values()), list(eventos.values()))).fetchone()[0]
     destino_i = {x[0]: x for x in filas_i}
     destino_e = {x[0]: x for x in filas_e}
     incidencias = []
@@ -65,6 +73,8 @@ def comparar_rc5_objetivo(dsn, respaldo, correspondencias):
     def anotar(codigo, entidad, identificador):
         incidencias.append({'codigo':codigo, 'entidad':entidad, 'id_origen':identificador})
 
+    if extras:
+        anotar('movimientos_destino_no_mapeados', 'destino', '')
     for identificador, p in procesos_origen.items():
         id_destino = iniciativas.get(identificador)
         if not id_destino:
@@ -121,9 +131,10 @@ def comparar_rc5_objetivo(dsn, respaldo, correspondencias):
         'movimientos_financieros_origen':len(financieros),
         'iniciativas_mapeadas_encontradas':len(destino_i),
         'movimientos_mapeados_encontrados':len(destino_e),
+        'movimientos_extra_en_iniciativas_mapeadas':extras,
         'alertas_previas':preflight['alertas'],
         'incidencias':incidencias,
         'documentos_no_verificados':sum(preflight['documentos'].values()),
         'apto_para_produccion':False,
-        'alcance':'Solo procesos y movimientos mapeados; no verifica contenido documental, extras de destino ni saldos oficiales.',
+        'alcance':'Compara movimientos mapeados y cuenta extras en iniciativas mapeadas; no verifica contenido documental ni saldos oficiales.',
     }

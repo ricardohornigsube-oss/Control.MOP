@@ -3,6 +3,7 @@
 No lee ni escribe bases de datos; los datos reales requieren una migración
 aprobada. Un resultado válido no constituye una aprobación institucional.
 """
+from collections import defaultdict
 from datetime import date
 
 
@@ -226,6 +227,42 @@ def validar_cartera(datos):
                 raise ErrorModelo('El tipo de documento de origen no corresponde')
             if origen['contrato_id'].strip().casefold() != contrato['id'].strip().casefold():
                 raise ErrorModelo('El documento de origen pertenece a otro contrato')
+            _fecha(origen.get('fecha'), 'evento_origen.fecha')
+            if evento['fecha'] < origen['fecha']:
+                raise ErrorModelo('El movimiento no puede ser anterior a su documento de origen')
+
+    # Una factura puede tener pagos, créditos y reversos distribuidos en
+    # diferentes fechas. Evaluar cada día evita que un reverso posterior
+    # oculte una sobreaplicación anterior. Los pagos sin origen permanecen
+    # pendientes de asignación y no se dan por conciliados.
+    por_factura = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    reversos_por_pago = defaultdict(int)
+    for evento in eventos.values():
+        tipo = evento['tipo']
+        origen_id = evento.get('origen_id')
+        if tipo == 'pago' and origen_id:
+            por_factura[origen_id.strip().casefold()][evento['fecha']][0] += evento['monto']
+        elif tipo == 'nota_credito':
+            por_factura[origen_id.strip().casefold()][evento['fecha']][1] += evento['monto']
+        elif tipo == 'reverso':
+            pago = _referencia(eventos, origen_id, 'reverso.origen_id')
+            clave_pago = pago['id'].strip().casefold()
+            reversos_por_pago[clave_pago] += evento['monto']
+            if pago.get('origen_id'):
+                por_factura[pago['origen_id'].strip().casefold()][evento['fecha']][0] -= evento['monto']
+    for clave_pago, monto in reversos_por_pago.items():
+        if monto > eventos[clave_pago]['monto']:
+            raise ErrorModelo('Los reversos acumulados no pueden superar el pago de origen')
+    for clave_factura, dias in por_factura.items():
+        factura = eventos[clave_factura]
+        pagado = credito = 0
+        for dia in sorted(dias):
+            pagado += dias[dia][0]
+            credito += dias[dia][1]
+            if credito > factura['monto']:
+                raise ErrorModelo('Las notas de crédito acumuladas no pueden superar la factura')
+            if pagado < 0 or pagado > factura['monto'] - credito:
+                raise ErrorModelo('El pago neto acumulado supera el saldo de la factura')
     _validar_controles(indices)
     return {nombre: len(indices[nombre]) for nombre in nombres}
 
