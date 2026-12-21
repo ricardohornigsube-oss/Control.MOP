@@ -142,6 +142,48 @@ try {
   assert.match(await primera.innerText(), /400/);
   assert.match(await segunda.innerText(), /3\.000/);
   assert.match(await segunda.innerText(), /1\.200/);
+  // El formulario adapta tipos y campos a la sección sin mezclar expedientes.
+  await page.locator('button[role="tab"][data-tab="RFI"]').click();
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  let actividad = page.locator('#recordform');
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'RFI');
+  assert.equal(await actividad.locator('[name="type"] option[value="Pago"]').count(), 0);
+  await actividad.locator('[name="type"]').selectOption('Validación RFI');
+  assert.equal(await actividad.locator('[name="responsible"]').isVisible(), true);
+  assert.equal(await actividad.locator('[name="amount"]').isVisible(), false);
+  await actividad.locator('[name="detail"]').fill('Revisión técnica ficticia');
+  await actividad.locator('[name="responsible"]').fill('Persona QA');
+  await actividad.locator('[name="reviewArea"]').fill('Contraparte técnica');
+  await actividad.locator('[name="recordStatus"]').selectOption('Aprobado');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => records.some(r => r.processId === 'QA-PLAN-1' && r.type === 'Validación RFI' && r.responsible === 'Persona QA')), true);
+  await page.locator('button[role="tab"][data-tab="Licitación"]').click();
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  assert.equal(await actividad.locator('[name="type"] option[value="Pago"]').count(), 0);
+  await actividad.locator('[name="type"]').selectOption('Oferta');
+  assert.equal(await actividad.locator('[name="evaluationCriterion"]').isVisible(), true);
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await page.evaluate(async () => {
+    const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records');
+    for (const r of [
+      {id:'qa-cuota-a',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota A'},
+      {id:'qa-cuota-b',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota B'},
+      {id:'qa-factura-a',processId:'QA-PLAN-1',type:'Factura',detail:'Factura A',installmentId:'qa-cuota-a',amount:1000},
+      {id:'qa-factura-b',processId:'QA-PLAN-1',type:'Factura',detail:'Factura B',installmentId:'qa-cuota-b',amount:1000},
+      {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',amount:100}
+    ]) store.put(r);
+    await new Promise((resolve,reject) => {tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
+    await refresh(); render();
+  });
+  await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  await actividad.locator('[name="type"]').selectOption('Pago');
+  await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
+  assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-factura-a']);
+  await actividad.locator('[name="type"]').selectOption('Reverso');
+  assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-pago-a']);
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   const principales = ['Resumen','RFI','Licitación','Contrato y operación','Finanzas','Continuidad'];
   const adicionales = ['Cronograma','Validaciones','Documentos','Bitácora completa',
     'Registros','Trazabilidad','Libro de implementación','Servicio y renovaciones'];
