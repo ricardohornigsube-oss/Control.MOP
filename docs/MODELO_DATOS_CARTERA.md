@@ -29,7 +29,9 @@ de nombre de servicio, proveedor, fecha o importe.
 
 `aplicacion/dominio/modelo_cartera.py` recibe un objeto en memoria con listas
 `servicios`, `iniciativas`, `rfis`, `procedimientos`, `contratos`,
-`items_contrato` y `eventos_financieros`. No modifica los datos recibidos.
+`items_contrato`, `eventos_financieros`, `presupuestos`,
+`ajustes_presupuesto`, `asignaciones_presupuesto`, `documentos`,
+`versiones_documento`, `personas` y `revisiones_documento`. No modifica los datos recibidos.
 Comprueba IDs, referencias, modalidades, continuidad sin ciclos y dentro del
 servicio, RFI de la misma iniciativa, fecha y moneda contractual, ítems del
 contrato y origen de notas de crédito y reversos. La relación de pago a
@@ -44,6 +46,20 @@ signo contable; el validador no calcula saldos ni demuestra que el pago sea
 oficial. No valida todavía imputaciones de un pago a varias facturas,
 disponibilidad presupuestaria, límites acumulados, autorizaciones o integridad
 de documentos.
+
+Cada presupuesto declarado se identifica por año, subtítulo, fuente y moneda;
+sus ajustes son registros separados, positivos o negativos, con fecha y
+referencia. Las asignaciones se vinculan a un ítem de contrato del mismo
+subtítulo y moneda. `resumen_presupuestario` compara vigente y asignaciones
+sin agregarlos entre sí y alerta cuando estas superan el presupuesto; no
+bloquea ni afirma disponibilidad oficial. No suma montos en distintas monedas.
+
+Cada documento pertenece a una iniciativa, RFI, procedimiento o contrato.
+Sus versiones tienen identidad y número propios, y cada revisión se vincula
+a una versión, persona y área con fecha, decisión y comentario. Estos son
+datos declarados: el modelo no autentica a la persona, no valida su facultad,
+no verifica el archivo ni convierte una conformidad en aprobación oficial.
+Una revisión de la versión anterior no se transfiere a una nueva versión.
 
 ## Correspondencia con las fuentes existentes
 
@@ -61,9 +77,8 @@ de documentos.
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento
    de modificaciones, líneas, pagos parciales, monedas y períodos.
-2. Diseñar entidades separadas para presupuestos y ajustes por subtítulo/año,
-   versiones documentales, personas, asignaciones de revisión, decisiones,
-   contratos y evidencias oficiales. Distinguir el estado interno del oficial.
+2. Completar reglas de permisos, asignaciones de revisión, resoluciones y
+   evidencias oficiales. Distinguir el estado interno del oficial.
 3. Añadir migraciones SQL versionadas y reversibles; adaptar repositorios y
    API mediante una capa explícita, no conectar este validador directamente a
    una tabla existente.

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from dominio.modelo_cartera import ErrorModelo, validar_cartera
+from dominio.modelo_cartera import ErrorModelo, resumen_presupuestario, validar_cartera
 
 
 def datos():
@@ -90,6 +90,48 @@ class TestModeloCartera(unittest.TestCase):
         caso = datos()
         caso['eventos_financieros'][1]['tipo'] = 'reverso'
         caso['eventos_financieros'][1].pop('origen_id')
+        with self.assertRaises(ErrorModelo):
+            validar_cartera(caso)
+
+    def test_presupuesto_ajuste_asignacion_y_alerta(self):
+        caso = datos()
+        caso['presupuestos'] = [{'id':'B-1', 'ano':2026, 'subtitulo':'29.06',
+                                 'fuente':'Fiscal', 'moneda':'CLP', 'inicial':30000}]
+        caso['ajustes_presupuesto'] = [{'id':'A-1', 'presupuesto_id':'B-1', 'monto':5000,
+                                       'fecha':'2026-01-01', 'referencia':'Acto ficticio'}]
+        caso['asignaciones_presupuesto'] = [{'id':'AS-1', 'presupuesto_id':'B-1',
+                                              'item_id':'T-1', 'monto':40000}]
+        original = copy.deepcopy(caso)
+        self.assertEqual(resumen_presupuestario(caso), [
+            {'presupuesto_id':'B-1', 'vigente':35000, 'asignado':40000,
+             'diferencia':-5000, 'alerta_sobreasignacion':True}])
+        self.assertEqual(caso, original)
+        caso['asignaciones_presupuesto'][0]['item_id'] = 'T-2'
+        with self.assertRaises(ErrorModelo):
+            validar_cartera(caso)
+
+    def test_documento_version_y_revisores_separados(self):
+        caso = datos()
+        caso['documentos'] = [{'id':'D-1', 'nombre':'Bases', 'entidad_tipo':'procedimiento', 'entidad_id':'P-1'}]
+        caso['versiones_documento'] = [
+            {'id':'V-1', 'documento_id':'D-1', 'numero':1, 'fecha':'2026-02-01', 'referencia':'Archivo ficticio 1'},
+            {'id':'V-2', 'documento_id':'D-1', 'numero':2, 'fecha':'2026-02-02', 'referencia':'Archivo ficticio 2'},
+        ]
+        caso['personas'] = [{'id':'U-1', 'nombre':'Persona ficticia', 'area':'Técnica'}]
+        caso['revisiones_documento'] = [
+            {'id':'RV-1', 'version_id':'V-1', 'persona_id':'U-1', 'area':'Técnica',
+             'decision':'conforme', 'comentario':'Revisión ficticia', 'fecha':'2026-02-01'}]
+        self.assertEqual(validar_cartera(caso)['revisiones_documento'], 1)
+        caso['versiones_documento'][1]['numero'] = 1
+        with self.assertRaises(ErrorModelo):
+            validar_cartera(caso)
+
+    def test_rechaza_revision_persona_o_version_inexistente(self):
+        caso = datos()
+        caso['revisiones_documento'] = [{'id':'RV-X', 'version_id':'inexistente',
+                                          'persona_id':'inexistente', 'area':'Jurídica',
+                                          'decision':'conforme', 'comentario':'Prueba',
+                                          'fecha':'2026-01-01'}]
         with self.assertRaises(ErrorModelo):
             validar_cartera(caso)
 

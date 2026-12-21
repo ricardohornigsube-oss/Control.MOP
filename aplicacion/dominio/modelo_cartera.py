@@ -66,15 +66,95 @@ def _fecha(valor, campo):
         raise ErrorModelo(f'{campo}: use AAAA-MM-DD')
 
 
+def _validar_controles(indices):
+    presupuestos = indices['presupuestos']
+    ajustes = indices['ajustes_presupuesto']
+    asignaciones = indices['asignaciones_presupuesto']
+    documentos = indices['documentos']
+    versiones = indices['versiones_documento']
+    personas = indices['personas']
+    revisiones = indices['revisiones_documento']
+    claves = set()
+    for presupuesto in presupuestos.values():
+        ano = presupuesto.get('ano')
+        if isinstance(ano, bool) or not isinstance(ano, int) or not 1900 <= ano <= 2100:
+            raise ErrorModelo('presupuesto.ano: año inválido')
+        subtitulo = _texto(presupuesto.get('subtitulo'), 'presupuesto.subtitulo')
+        fuente = _texto(presupuesto.get('fuente'), 'presupuesto.fuente')
+        moneda = _moneda(presupuesto.get('moneda'), 'presupuesto.moneda')
+        _monto(presupuesto.get('inicial'), 'presupuesto.inicial')
+        clave = (ano, subtitulo.casefold(), fuente.casefold(), moneda)
+        if clave in claves:
+            raise ErrorModelo('Presupuesto duplicado para año, subtítulo, fuente y moneda')
+        claves.add(clave)
+    for ajuste in ajustes.values():
+        _referencia(presupuestos, ajuste.get('presupuesto_id'), 'ajuste.presupuesto_id')
+        monto = ajuste.get('monto')
+        if isinstance(monto, bool) or not isinstance(monto, int) or monto == 0:
+            raise ErrorModelo('ajuste.monto: use un entero positivo o negativo distinto de cero')
+        _fecha(ajuste.get('fecha'), 'ajuste.fecha')
+        _texto(ajuste.get('referencia'), 'ajuste.referencia')
+    for presupuesto in presupuestos.values():
+        vigente = presupuesto['inicial'] + sum(
+            a['monto'] for a in ajustes.values()
+            if a['presupuesto_id'].strip().casefold() == presupuesto['id'].strip().casefold())
+        if vigente < 0:
+            raise ErrorModelo('El presupuesto vigente no puede ser negativo')
+    pares = set()
+    for asignacion in asignaciones.values():
+        presupuesto = _referencia(presupuestos, asignacion.get('presupuesto_id'), 'asignacion.presupuesto_id')
+        item = _referencia(indices['items_contrato'], asignacion.get('item_id'), 'asignacion.item_id')
+        _monto(asignacion.get('monto'), 'asignacion.monto')
+        if presupuesto['moneda'] != item['moneda'] or presupuesto['subtitulo'].strip().casefold() != item['subtitulo'].strip().casefold():
+            raise ErrorModelo('La asignación requiere igual moneda y subtítulo del ítem')
+        par = (presupuesto['id'].strip().casefold(), item['id'].strip().casefold())
+        if par in pares:
+            raise ErrorModelo('La asignación del ítem a ese presupuesto está duplicada')
+        pares.add(par)
+    for persona in personas.values():
+        _texto(persona.get('nombre'), 'persona.nombre')
+        _texto(persona.get('area'), 'persona.area')
+    entidades = {'iniciativa': 'iniciativas', 'rfi': 'rfis',
+                 'procedimiento': 'procedimientos', 'contrato': 'contratos'}
+    for documento in documentos.values():
+        _texto(documento.get('nombre'), 'documento.nombre')
+        tipo = documento.get('entidad_tipo')
+        if tipo not in entidades:
+            raise ErrorModelo('documento.entidad_tipo: entidad inválida')
+        _referencia(indices[entidades[tipo]], documento.get('entidad_id'), 'documento.entidad_id')
+    numeros = set()
+    for version in versiones.values():
+        documento = _referencia(documentos, version.get('documento_id'), 'version.documento_id')
+        numero = version.get('numero')
+        if isinstance(numero, bool) or not isinstance(numero, int) or numero < 1:
+            raise ErrorModelo('version.numero: use un entero positivo')
+        _fecha(version.get('fecha'), 'version.fecha')
+        _texto(version.get('referencia'), 'version.referencia')
+        clave = (documento['id'].strip().casefold(), numero)
+        if clave in numeros:
+            raise ErrorModelo('Versión documental duplicada')
+        numeros.add(clave)
+    for revision in revisiones.values():
+        _referencia(versiones, revision.get('version_id'), 'revision.version_id')
+        _referencia(personas, revision.get('persona_id'), 'revision.persona_id')
+        _texto(revision.get('area'), 'revision.area')
+        _texto(revision.get('comentario'), 'revision.comentario')
+        _fecha(revision.get('fecha'), 'revision.fecha')
+        if revision.get('decision') not in {'pendiente', 'observada', 'conforme', 'rechazada'}:
+            raise ErrorModelo('revision.decision: decisión inválida')
+
+
 def validar_cartera(datos):
     """Valida identidad, relaciones y montos; devuelve conteos, sin mutar datos."""
     if not isinstance(datos, dict):
         raise ErrorModelo('La cartera debe ser un objeto')
     nombres = ('servicios', 'iniciativas', 'rfis', 'procedimientos', 'contratos',
-               'items_contrato', 'eventos_financieros')
+               'items_contrato', 'eventos_financieros', 'presupuestos',
+               'ajustes_presupuesto', 'asignaciones_presupuesto', 'documentos',
+               'versiones_documento', 'personas', 'revisiones_documento')
     indices = {nombre: _indice(datos, nombre) for nombre in nombres}
     servicios, iniciativas, rfis, procedimientos, contratos, items, eventos = (
-        indices[n] for n in nombres)
+        indices[n] for n in nombres[:7])
 
     for servicio in servicios.values():
         _texto(servicio.get('nombre'), 'servicio.nombre')
@@ -146,4 +226,22 @@ def validar_cartera(datos):
                 raise ErrorModelo('El tipo de documento de origen no corresponde')
             if origen['contrato_id'].strip().casefold() != contrato['id'].strip().casefold():
                 raise ErrorModelo('El documento de origen pertenece a otro contrato')
+    _validar_controles(indices)
     return {nombre: len(indices[nombre]) for nombre in nombres}
+
+
+def resumen_presupuestario(datos):
+    """Compara presupuesto declarado y asignaciones sin presentar datos oficiales."""
+    validar_cartera(datos)
+    resultados = []
+    for presupuesto in datos.get('presupuestos', []):
+        clave = presupuesto['id'].strip().casefold()
+        ajuste = sum(a['monto'] for a in datos.get('ajustes_presupuesto', [])
+                     if a['presupuesto_id'].strip().casefold() == clave)
+        asignado = sum(a['monto'] for a in datos.get('asignaciones_presupuesto', [])
+                       if a['presupuesto_id'].strip().casefold() == clave)
+        vigente = presupuesto['inicial'] + ajuste
+        resultados.append({'presupuesto_id': presupuesto['id'], 'vigente': vigente,
+                           'asignado': asignado, 'diferencia': vigente - asignado,
+                           'alerta_sobreasignacion': asignado > vigente})
+    return resultados
