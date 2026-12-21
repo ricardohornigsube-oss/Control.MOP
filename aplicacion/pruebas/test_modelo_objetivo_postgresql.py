@@ -118,3 +118,41 @@ class ModeloObjetivoPostgresTest(unittest.TestCase):
         with self.psycopg.connect(self.dsn) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM cartera_servicios WHERE id='S-NUEVO'").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT nombre FROM cartera_servicios WHERE id='EXISTE-QA'").fetchone()[0], 'Original ficticio')
+
+    def test_comparacion_origen_destino_y_diferencias(self):
+        from base_datos.postgresql.cartera_objetivo import cargar_cartera_ficticia
+        from base_datos.postgresql.comparar_rc5_objetivo import comparar_rc5_objetivo
+        destino = {
+            'servicios':[{'id':'S-CMP','nombre':'Servicio QA'}],
+            'iniciativas':[{'id':'I-CMP-1','nombre':'Primera','servicio_id':'S-CMP'},
+                           {'id':'I-CMP-2','nombre':'Sucesora','servicio_id':'S-CMP','predecesora_id':'I-CMP-1'}],
+            'procedimientos':[{'id':'P-CMP','iniciativa_id':'I-CMP-1','modalidad':'compra_agil'}],
+            'contratos':[{'id':'C-CMP','procedimiento_id':'P-CMP','moneda':'CLP','monto_original':1000,'inicio':'2026-01-01','termino':'2026-12-31'}],
+            'eventos_financieros':[{'id':'F-CMP','contrato_id':'C-CMP','tipo':'factura','fecha':'2026-02-01','monto':1000,'moneda':'CLP'},
+                                   {'id':'PG-CMP','contrato_id':'C-CMP','tipo':'pago','fecha':'2026-02-02','monto':500,'moneda':'CLP','origen_id':'F-CMP'}],
+        }
+        cargar_cartera_ficticia(self.dsn, destino)
+        respaldo = {'schema':'mop-rc5-prototype','version':1,
+            'processes':[{'id':'P-ANT','name':'Primera','serviceKey':'Servicio QA','successor':'P-SUC'},
+                         {'id':'P-SUC','name':'Sucesora','serviceKey':'Servicio QA'}],
+            'records':[{'id':'Q','processId':'P-ANT','type':'Cuota planificada'},
+                       {'id':'F','processId':'P-ANT','type':'Factura','date':'2026-02-01','amount':1000,'currency':'CLP','installmentId':'Q'},
+                       {'id':'PG','processId':'P-ANT','type':'Pago','date':'2026-02-02','amount':500,'currency':'CLP','installmentId':'Q','sourceId':'F'}]}
+        mapa = {'iniciativas':{'P-ANT':'I-CMP-1','P-SUC':'I-CMP-2'},
+                'servicios':{'P-ANT':'S-CMP','P-SUC':'S-CMP'},
+                'eventos':{'F':'F-CMP','PG':'PG-CMP'}}
+        import copy
+        original = copy.deepcopy(respaldo)
+        informe = comparar_rc5_objetivo(self.dsn, respaldo, mapa)
+        self.assertEqual(informe['incidencias'], [])
+        self.assertEqual(informe['movimientos_mapeados_encontrados'], 2)
+        self.assertFalse(informe['apto_para_produccion'])
+        self.assertEqual(respaldo, original)
+        respaldo['records'][1]['amount'] = 999
+        respaldo['records'][2]['currency'] = 'USD'
+        codigos = [x['codigo'] for x in comparar_rc5_objetivo(self.dsn, respaldo, mapa)['incidencias']]
+        self.assertIn('monto_invalido_o_diferente', codigos)
+        self.assertIn('moneda_diferente', codigos)
+        with self.assertRaises(ValueError):
+            comparar_rc5_objetivo(self.dsn, respaldo, {'iniciativas':mapa['iniciativas'],
+                'servicios':mapa['servicios'], 'eventos':{'F':'F-CMP','PG':'F-CMP'}})

@@ -45,8 +45,18 @@ necesidad para cada movimiento y nunca declara el respaldo apto para importar.
 El informe no incluye el contenido de archivos ni nombres de personas o
 servicios; sí puede contener identificadores de procesos o registros que deben
 protegerse. No verifica integridad de archivos, montos acumulados ni permisos.
-Todavía falta construir el mapeo revisable y la comparación del origen contra
-un destino PostgreSQL aislado. Ningún respaldo se carga o modifica automáticamente.
+Ningún respaldo se carga o modifica automáticamente.
+
+`base_datos/postgresql/comparar_rc5_objetivo.py` compara un respaldo con
+iniciativas y movimientos de un destino SQL mediante mapas explícitos
+origen → destino por proceso, servicio y movimiento. Ejecuta únicamente
+consultas en una transacción de solo lectura y señala faltantes o diferencias
+de nombre, servicio, continuidad, tipo, fecha, importe, moneda y origen
+financiero. Una moneda de origen no declarada se informa, no se adivina.
+El informe solo cubre registros mapeados, no detecta extras del destino ni
+compara documentos o saldos oficiales; devuelve siempre que no está apto para
+producción. Se requiere revisión humana del mapa y proteger sus identificadores.
+El respaldo no se transforma ni carga con esta comparación.
 
 ## Propósito
 
