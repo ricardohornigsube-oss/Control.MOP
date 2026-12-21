@@ -7,13 +7,19 @@
   const n=x=>seguro(x)?Number(x):0;
   const suma=xs=>xs.reduce((a,b)=>a+b,0);
   const clp=x=>new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(x);
+  function fechaValida(valor){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(valor||''))return false;
+    const [ano,mes,dia]=valor.split('-').map(Number);
+    const fecha=new Date(Date.UTC(ano,mes-1,dia));
+    return ano>=1900&&ano<=2100&&fecha.getUTCFullYear()===ano&&fecha.getUTCMonth()===mes-1&&fecha.getUTCDate()===dia;
+  }
   function calcular(p,registros,y){
     const plan=p.pacPlanes?.[y]; if(!plan)return null;
     const inicial=Array.from({length:12},(_,i)=>n(plan.inicial?.[i]));
     const vigente=Array.from({length:12},(_,i)=>n(plan.vigente?.[i]));
     const facturado=Array(12).fill(0),pagado=Array(12).fill(0);let excluidos=0;
     for(const r of registros.filter(x=>x.processId===p.id&&['Factura','Nota de crédito','Pago','Reverso'].includes(x.type))){
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')||!seguro(r.amount)){excluidos++;continue}
+      if(!fechaValida(r.date)||!seguro(r.amount)){excluidos++;continue}
       if(Number(r.date.slice(0,4))!==Number(y))continue;
       const mes=Number(r.date.slice(5,7))-1;if(mes<0||mes>11){excluidos++;continue}
       const v=Number(r.amount);if(r.type==='Factura')facturado[mes]+=v;if(r.type==='Nota de crédito')facturado[mes]-=v;if(r.type==='Pago')pagado[mes]+=v;if(r.type==='Reverso')pagado[mes]-=v;
@@ -103,5 +109,5 @@
     });
   }
   document.addEventListener('click',e=>{const button=e.target.closest('[data-pac]');if(!button)return;if(button.dataset.pac==='editar')editar(button.dataset.id);if(button.dataset.pac==='filtros'){const valor=Number(document.querySelector('#pac-ano').value);if(!Number.isInteger(valor)||valor<1900||valor>2100){alert('Ingresa un año entre 1900 y 2100.');return}const anterior=ano;ano=valor;subtitulo=anterior===ano?document.querySelector('#pac-subtitulo').value:'';render()}});
-  if(typeof module!=='undefined')module.exports={calcular,resumen};
+  if(typeof module!=='undefined')module.exports={calcular,resumen,fechaValida};
 })();
