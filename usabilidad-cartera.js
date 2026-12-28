@@ -7,6 +7,42 @@
     if (texto) nodo.textContent = texto;
     return nodo;
   };
+  function botonEditar(proceso, nombreCampo, texto) {
+    const boton = crear('button', '', texto);
+    boton.type = 'button';
+    boton.addEventListener('click', () => {
+      processForm(proceso);
+      const campo = document.querySelector('#processform')?.elements[nombreCampo];
+      let seccion = campo?.closest('details');
+      while (seccion) { seccion.open = true; seccion = seccion.parentElement?.closest('details'); }
+      campo?.focus();
+    });
+    return boton;
+  }
+  function compactarPlanificacion(app, proceso) {
+    const panel = app.querySelector('[aria-label="Planificación inicial"]');
+    const lista = panel?.querySelector('dl');
+    if (!lista || panel.querySelector('.ux-plan-detalle')) return;
+    const terminos = [...lista.querySelectorAll(':scope > dt')];
+    const extendido = crear('details', 'ux-plan-detalle');
+    extendido.append(crear('summary', '', 'Ver antecedentes y ruta de compra'));
+    const secundarios = crear('dl', 'ux-plan-lista');
+    for (const termino of terminos.slice(5)) {
+      const detalle = termino.nextElementSibling;
+      const grupo = crear('div'); grupo.append(termino);
+      if (detalle?.tagName === 'DD') grupo.append(detalle);
+      secundarios.append(grupo);
+    }
+    extendido.append(secundarios);
+    while (lista.nextElementSibling) extendido.append(lista.nextElementSibling);
+    lista.classList.add('ux-plan-lista');
+    for (const termino of [...lista.querySelectorAll(':scope > dt')]) {
+      const detalle = termino.nextElementSibling;
+      const grupo = crear('div'); termino.before(grupo); grupo.append(termino);
+      if (detalle?.tagName === 'DD') grupo.append(detalle);
+    }
+    panel.append(extendido, botonEditar(proceso, 'purchaseRoute', 'Completar planificación'));
+  }
   const etapaSeccion = etapa => {
     if (/RFI/i.test(etapa)) return ['RFI', 'Revisar antecedentes, consultas y validaciones del RFI.'];
     if (/bases|licitación|ofertas|evaluación|adjudicación/i.test(etapa)) return ['Licitación', 'Revisar bases, consultas, ofertas y validaciones de la licitación.'];
@@ -64,8 +100,20 @@
           const boton = crear('button', '', `Ir a ${destino} →`);
           boton.type = 'button'; boton.dataset.act = 'tab'; boton.dataset.tab = destino;
           bloque.append(boton);
-        }
+        } else bloque.append(botonEditar(p, 'purchaseRoute', 'Completar planificación'));
         panel.after(bloque);
+      }
+      compactarPlanificacion(app, p);
+      const tipos = records.filter(r => r.processId === p.id).map(r => r.type);
+      const tarjetas = [...app.querySelectorAll('section.cards .card')];
+      const faltantes = [
+        ['Facturación neta', ['Factura','Nota de crédito']],
+        ['Pagado neto', ['Pago','Reverso']],
+        ['Saldo DTE', ['Factura','Nota de crédito','Pago','Reverso']]
+      ];
+      for (const [titulo, registros] of faltantes) {
+        const tarjeta = tarjetas.find(x => x.firstChild?.textContent.trim() === titulo);
+        if (tarjeta && !registros.some(tipo => tipos.includes(tipo))) tarjeta.append(crear('small', 'ux-sin-datos', 'Sin movimientos registrados'));
       }
     }
     if (p && tab === 'Finanzas') {
@@ -76,8 +124,12 @@
         const lista = crear('ol');
         ['Revisa el monto y las fechas del contrato.', 'Crea o revisa sus cuotas planificadas.', 'Registra cada factura en su cuota y vincula pagos o notas de crédito a la factura correspondiente.', 'Compara lo planificado, facturado y pagado; revisa el saldo antes de tomar decisiones.'].forEach(texto => lista.append(crear('li', '', texto)));
         guia.append(lista, crear('p', 'ux-nota', 'Son registros internos; no acreditan recepción conforme, pago oficial ni conciliación.'));
+        guia.append(botonEditar(p, 'contractAmount', 'Revisar datos del contrato'));
         panel.querySelector('h3').after(guia);
       }
+      const resumen = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Resumen financiero interno');
+      const aviso = resumen?.querySelector('.notice');
+      if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
     }
     if (p && tab === 'Continuidad') {
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Continuidad contractual');
@@ -93,12 +145,29 @@
         const sucesor = p.successor && processes.find(x => x.id === p.successor);
         if (sucesor) info.append(crear('p', '', `Sucesor registrado: ${sucesor.id} · ${sucesor.name || 'Sin nombre'} · Etapa: ${sucesor.stage || 'Sin informar'}.`));
         info.append(crear('p', 'ux-nota', 'La fecha es orientativa. Un sucesor registrado no acredita cobertura contractual efectiva.'));
+        info.append(botonEditar(p, 'recurrent', 'Editar datos de continuidad'));
         panel.querySelector('h3').after(info);
+        const linea = [...panel.querySelectorAll(':scope > p')].find(x => x.textContent.startsWith('Recurrente:'));
+        if (linea) linea.textContent = `Recurrente: ${p.recurrent || 'Sin definir'} · Sucesor: ${p.successor || 'No informado'} · Anticipación: ${Number.isInteger(dias) && dias >= 0 ? dias : 'No válida'} días`;
       }
     }
     mejorarTablas();
   }
   render = function (...args) { const resultado = anterior.apply(this, args); mejorarPantalla(); return resultado; };
+
+  document.addEventListener('keydown', evento => {
+    const actual = evento.target.closest?.('button[role="tab"]');
+    const barra = actual?.closest('[role="tablist"]');
+    if (!barra || !['ArrowLeft','ArrowRight','Home','End'].includes(evento.key)) return;
+    const opciones = [...barra.querySelectorAll('button[role="tab"]')];
+    const indice = opciones.indexOf(actual);
+    const siguiente = evento.key === 'Home' ? 0 : evento.key === 'End' ? opciones.length - 1 :
+      (indice + (evento.key === 'ArrowRight' ? 1 : -1) + opciones.length) % opciones.length;
+    evento.preventDefault();
+    const nombre = opciones[siguiente]?.dataset.tab;
+    opciones[siguiente]?.click();
+    [...document.querySelectorAll('button[role="tab"]')].find(b => b.dataset.tab === nombre)?.focus();
+  });
 
   const abrirRegistro = recordForm;
   recordForm = function (...args) {
