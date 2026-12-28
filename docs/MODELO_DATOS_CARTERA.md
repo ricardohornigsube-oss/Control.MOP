@@ -226,6 +226,14 @@ Al usar un rango se excluyen registros sin fecha válida y se señala si el rang
 está invertido. La bitácora sigue siendo editable y no constituye auditoría
 institucional inmutable.
 
+Las actividades de seguimiento pueden registrar responsable, estado y
+vencimiento. El cronograma incluye las categorías históricas y otras
+actividades de seguimiento cuando tienen vencimiento; Inicio muestra las no
+marcadas como aprobadas ni completadas de la cartera filtrada. Ambas vistas se
+calculan desde los registros existentes del navegador, sin duplicarlos. Una
+fecha inválida se señala para revisión. Esto no crea notificaciones
+automáticas, no verifica responsables ni constituye una carta Gantt oficial.
+
 ## Pendiente para integración segura
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento

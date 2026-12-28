@@ -1,5 +1,13 @@
 /* Presentación contextual y registro explícito del área elegida. */
 (() => {
+  window.MOP_TIPOS_SEGUIMIENTO = Object.freeze([
+    'RFI','Pregunta RFI','Respuesta RFI','Reunión con proveedor','Requerimiento',
+    'Bases','Licitación','Pregunta licitación','Aclaración licitación','Oferta','Evaluación',
+    'Evaluación de proveedor','Adjudicación','Contrato','Orden de compra','Recepción',
+    'Modificación contractual','Hito de implementación','Hito de operación','Observación de implementación',
+    'Acuerdo de proyecto','Entregable de proyecto','Tarea','Riesgo','Incidencia','Garantía',
+    'SLA / KPI','Recepción final','Cierre contractual'
+  ]);
   const grupos = {
     'RFI': ['RFI','Pregunta RFI','Respuesta RFI','Reunión con proveedor','Requerimiento','Validación RFI','Observación RFI','Contraparte técnica','Versión documental','Evidencia','Tarea','Riesgo'],
     'Licitación': ['Licitación','Bases','Pregunta licitación','Aclaración licitación','Oferta','Evaluación','Evaluación de proveedor','Adjudicación','Validación licitación','Observación licitación','Contraparte técnica','Versión documental','Evidencia','Tarea','Riesgo'],
@@ -27,8 +35,11 @@
     if (!finanzas || !responsables || !adicionales) return;
     const visible = (elemento, mostrar) => { if (elemento) { elemento.hidden = !mostrar; elemento.style.display = mostrar ? '' : 'none'; } };
     const campo = (nombre, mostrar) => visible(form.elements[nombre]?.closest('label'), mostrar);
+    const areasConcretas = ['RFI','Licitación','Contrato y operación','Finanzas','Implementación'];
+    const areasPorTipo = registro.id && registro.type ? areasConcretas.filter(nombre => grupos[nombre].includes(registro.type)) : [];
     const categoriaInicial = (registro.id && grupos[registro.recordArea] && registro.recordArea) ||
       (registro.id && registro.type === 'Versión documental' && areaPorEtapaDocumento[registro.documentStage]) ||
+      (areasPorTipo.length === 1 && areasPorTipo[0]) ||
       contexto[tab] || (registro.type && Object.keys(grupos).find(k => grupos[k].includes(registro.type))) || '';
     const selector = document.createElement('label');
     selector.textContent = 'Área del registro *';
@@ -74,8 +85,8 @@
       const movimiento = ['Factura','Nota de crédito','Pago','Reverso'].includes(t);
       const monto = movimiento || ['Cuota planificada','Costo único','Costo recurrente','Oferta','Adjudicación','Contrato','Orden de compra','Garantía'].includes(t);
       const revision = ['Validación interna','Validación RFI','Validación licitación','Observación RFI','Observación licitación','Contraparte técnica'].includes(t);
-      const seguimiento = revision || ['Tarea','Riesgo','Incidencia','Garantía','Hito de implementación','Hito de operación','Entregable de proyecto','Recepción final','Cierre contractual'].includes(t);
-      const proveedor = ['Reunión con proveedor','Oferta','Evaluación de proveedor','Contrato','Orden de compra','Recepción','Recepción final','Garantía'].includes(t);
+      const seguimiento = revision || window.MOP_TIPOS_SEGUIMIENTO.includes(t);
+      const proveedor = ['Pregunta RFI','Respuesta RFI','Reunión con proveedor','Pregunta licitación','Aclaración licitación','Oferta','Evaluación de proveedor','Contrato','Orden de compra','Recepción','Recepción final','Garantía'].includes(t);
       const evaluacion = ['Oferta','Evaluación','Evaluación de proveedor'].includes(t);
       const version = ['Versión documental','RFI','Bases','Licitación'].includes(t);
       visible(finanzas, monto); finanzas.open = monto;

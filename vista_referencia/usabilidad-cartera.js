@@ -182,6 +182,11 @@
       boton.classList.add('ux-editar-identificador');
       panel.querySelector('button[data-act="addrecord"]')?.before(boton);
     }
+    if (!panel.querySelector('.ux-ir-cronograma')) {
+      const boton = crear('button', 'ux-ir-cronograma', 'Ver plazos del proceso');
+      boton.type='button'; boton.dataset.act='tab'; boton.dataset.tab='Cronograma';
+      panel.querySelector('button[data-act="addrecord"]')?.after(boton);
+    }
     const filas = registrosEtapa(proceso, tab);
     const ids = new Set(filas.map(r => r.id));
     for (const item of [...lista.children]) {
@@ -452,6 +457,78 @@
     const coincidencia = Object.entries(tipos).find(([, nombres]) => nombres.includes(registro.type));
     return coincidencia ? {area:coincidencia[0], origen:'inferida del tipo'} : {area:'Sin etapa indicada', origen:'sin definir'};
   }
+  const baseCronograma = ['Tarea','Hito de implementación','Hito de operación','Entregable de proyecto','Validación RFI','Validación licitación'];
+  const basePendientes = ['Tarea','Validación RFI','Validación licitación','Garantía','Hito de implementación','Entregable de proyecto'];
+  function requiereSeguimiento(registro, base) {
+    return base.includes(registro.type) ||
+      ((window.MOP_TIPOS_SEGUIMIENTO || []).includes(registro.type) && !!String(registro.dueDate || '').trim());
+  }
+  function descripcionPlazo(registro) {
+    if (['Completado','Aprobado'].includes(registro.recordStatus)) return 'Cerrado';
+    if (!registro.dueDate) return 'Sin vencimiento';
+    if (!fechaBitacora(registro.dueDate)) return 'Fecha de vencimiento inválida; revisar';
+    return deadlineLabel(registro);
+  }
+  function integrarCronograma(app, proceso) {
+    const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Cronograma y tareas');
+    const cuerpo = panel?.querySelector('tbody');
+    if (!panel || !cuerpo) return;
+    const delProceso = records.filter(r => r.processId === proceso.id);
+    const porId = new Map(delProceso.map(r => [r.id, r]));
+    const actividades = delProceso.filter(r => requiereSeguimiento(r, baseCronograma))
+      .sort((a,b) => (fechaBitacora(a.dueDate) || '9999').localeCompare(fechaBitacora(b.dueDate) || '9999'));
+    cuerpo.replaceChildren();
+    if (!actividades.length) {
+      const fila = document.createElement('tr'), celda = crear('td', '', 'No hay actividades con seguimiento registradas.');
+      celda.colSpan=7; fila.append(celda); cuerpo.append(fila);
+    }
+    for (const r of actividades) {
+      const fila=document.createElement('tr'), tipo=crear('td', '', r.type || 'Sin tipo'), estado=crear('td', '', r.recordStatus || 'Sin estado');
+      const area=areaBitacora(r, porId);
+      tipo.append(crear('small', '', area.origen === 'inferida del tipo' ? `Etapa sugerida: ${area.area}` : `Etapa: ${area.area}`));
+      estado.append(crear('small', '', descripcionPlazo(r)));
+      fila.append(crear('td', '', r.detail || 'Sin detalle'), tipo, crear('td', '', r.responsible || 'Sin asignar'),
+        crear('td', '', r.date || '—'), crear('td', '', r.dueDate || '—'), estado);
+      const accion=document.createElement('td'), boton=crear('button', '', 'Abrir');
+      boton.type='button';boton.dataset.act='editrecord';boton.dataset.id=r.id;accion.append(boton);fila.append(accion);cuerpo.append(fila);
+    }
+    const texto=panel.querySelector('.section-title .muted');
+    if (texto) texto.textContent='Tareas, hitos y otras actividades con vencimiento de este proceso. Los plazos son datos registrados manualmente.';
+  }
+  function integrarPendientes(app) {
+    const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Pendientes y vencimientos');
+    const cuerpo=panel?.querySelector('tbody');
+    if (!panel || !cuerpo) return;
+    const cartera=filtered(), procesosPorId=new Map(cartera.map(p=>[p.id,p]));
+    const pendientes=records.filter(r=>procesosPorId.has(r.processId) && requiereSeguimiento(r,basePendientes) &&
+      !['Completado','Aprobado'].includes(r.recordStatus))
+      .sort((a,b)=>(fechaBitacora(a.dueDate)||'9999').localeCompare(fechaBitacora(b.dueDate)||'9999'));
+    const conteo=panel.querySelector('.count-badge');if(conteo)conteo.textContent=`${pendientes.length} pendiente${pendientes.length===1?'':'s'}`;
+    const texto=panel.querySelector('.section-title .muted');
+    if(texto)texto.textContent='Registros no marcados como aprobados ni completados: tareas y revisiones, además de otras actividades con vencimiento indicado en la cartera filtrada.';
+    cuerpo.replaceChildren();
+    if(!pendientes.length){const fila=document.createElement('tr'),celda=crear('td','','No hay pendientes registrados para estos filtros.');celda.colSpan=5;fila.append(celda);cuerpo.append(fila)}
+    for(const r of pendientes.slice(0,12)){
+      const proceso=procesosPorId.get(r.processId),fila=document.createElement('tr');
+      const actividad=document.createElement('td');actividad.append(crear('strong','',r.detail || 'Sin detalle'),crear('small','',`${r.type} · ${r.recordStatus || 'Sin estado'}`));
+      const expediente=crear('td','',proceso.name || r.processId);expediente.append(crear('small','',r.processId));
+      const plazo=crear('td','',descripcionPlazo(r));plazo.append(crear('small','',r.dueDate || 'Fecha pendiente'));
+      const accion=document.createElement('td');
+      const revisar=crear('button','','Revisar actividad');revisar.type='button';
+      revisar.setAttribute('aria-label',`Revisar actividad: ${r.detail || 'Sin detalle'} · ${r.processId}`);
+      revisar.addEventListener('click',()=>{
+        const actual=processes.find(x=>x.id===r.processId), registro=records.find(x=>x.id===r.id && x.processId===r.processId);
+        if(!actual || !registro){alert('La actividad ya no está disponible. Actualiza la vista.');return}
+        vistaOrigen=view;selected=actual.id;tab='Cronograma';render();recordForm(registro);
+      });
+      const abrir=crear('button','','Abrir proceso');abrir.type='button';abrir.dataset.act='open';abrir.dataset.id=r.processId;
+      abrir.setAttribute('aria-label',`Abrir proceso: ${proceso.name || r.processId} · ${r.processId}`);
+      accion.append(revisar,abrir);
+      fila.append(actividad,expediente,crear('td','',r.responsible || 'Sin responsable'),plazo,accion);cuerpo.append(fila);
+    }
+    for(const anterior of [...panel.querySelectorAll(':scope > p.muted')]) if(anterior.textContent.startsWith('Se muestran los primeros'))anterior.remove();
+    if(pendientes.length>12)panel.append(crear('p','muted', 'Se muestran las primeras 12 actividades, ordenadas por vencimiento.'));
+  }
   function orientarBitacora(app, proceso) {
     const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Bitácora completa del expediente');
     const tabla = panel?.querySelector('table'), contenedor = tabla?.closest('.tablewrap');
@@ -549,7 +626,11 @@
       const bitacoraMovil = !!selected && tab === 'Bitácora completa' && !sinDatos &&
         !!contenedor.closest('section.panel')?.querySelector('.ux-filtro-bitacora') &&
         encabezados.join('|') === 'Fecha|Tipo / etapa|Actividad y referencia|Responsable / estado|Monto|Acción';
-      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil || validacionesMovil || bitacoraMovil;
+      const cronogramaMovil = !!selected && tab === 'Cronograma' && !sinDatos &&
+        encabezados.join('|') === 'Actividad|Tipo|Responsable|Fecha registrada|Vencimiento|Estado / plazo|Acción';
+      const pendientesMovil = !selected && view === 'Inicio' && !sinDatos &&
+        encabezados.join('|') === 'Qué revisar|Proceso|Responsable|Vencimiento|Acción';
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil || validacionesMovil || bitacoraMovil || cronogramaMovil || pendientesMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -615,6 +696,7 @@
       }
     }
     if (!selected && view === 'Inicio') {
+      integrarPendientes(app);
       const ayuda = app.querySelector('.help-start');
       if (ayuda && processes.length === 0) {
         ayuda.open = true;
@@ -683,6 +765,7 @@
     }
     if (p && tab === 'Validaciones') { orientarValidaciones(app, p); revisionesDocumentales(app, p); }
     if (p && tab === 'Bitácora completa') orientarBitacora(app, p);
+    if (p && tab === 'Cronograma') integrarCronograma(app, p);
     if (p) integrarEtapa(app, p);
     if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
     if (p && tab === 'Continuidad') {
