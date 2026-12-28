@@ -17,6 +17,17 @@
       alert('No se pueden generar cuotas con valor cero. Revisa el monto contractual o la duración en meses.');
       return;
     }
+    const inicio = fechaBitacora(proceso?.contractStart);
+    const termino = fechaBitacora(proceso?.endDate);
+    if (inicio && termino && Number.isSafeInteger(total) && total > 0 &&
+        Number.isInteger(meses) && meses > 0 && meses <= 240 &&
+        !records.some(item => item.processId === proceso.id && item.type === 'Cuota planificada')) {
+      const [ano, mes, dia] = inicio.split('-').map(Number);
+      const primero = new Date(Date.UTC(ano, mes - 1 + meses - 1, 1));
+      const ultimoDia = new Date(Date.UTC(primero.getUTCFullYear(), primero.getUTCMonth() + 1, 0)).getUTCDate();
+      const ultima = `${primero.getUTCFullYear()}-${String(primero.getUTCMonth() + 1).padStart(2,'0')}-${String(Math.min(dia, ultimoDia)).padStart(2,'0')}`;
+      if (ultima > termino && !confirm(`La última cuota propuesta vence el ${ultima}, después del término contractual informado (${termino}). Esto puede ser válido; revisa las condiciones. ¿Deseas continuar?`)) return;
+    }
     return generarPlanOriginal();
   };
   function botonEditar(proceso, nombreCampo, texto) {
@@ -389,8 +400,13 @@
     }
     const sinFecha = cuotas.filter(c => !c.date).length;
     if (sinFecha) lista.append(crear('li', '', `${sinFecha} cuota(s) sin fecha; revisa cuándo corresponde cada pago.`));
+    const fechasInvalidas = cuotas.filter(c => c.date && !fechaBitacora(c.date)).length;
+    if (fechasInvalidas) lista.append(crear('li', '', `${fechasInvalidas} cuota(s) tienen fecha inválida; corrígelas antes de usar el cronograma.`));
     const cuotasEnCero = cuotas.filter(c => montoValido(c.amount) && Number(c.amount) === 0).length;
     if (cuotasEnCero) lista.append(crear('li', '', `${cuotasEnCero} cuota(s) tienen monto cero; verifica si corresponde antes de continuar.`));
+    const fin = fechaBitacora(proceso.endDate);
+    const posteriores = fin ? cuotas.filter(c => fechaBitacora(c.date) && c.date > fin).length : 0;
+    if (posteriores) lista.append(crear('li', '', `${posteriores} cuota(s) tienen fecha posterior al término contractual informado. Revisa las condiciones de pago; esto puede ser válido.`));
     seccion.append(lista, crear('p', 'ux-nota', 'Comparación orientativa de registros internos; no confirma presupuesto disponible ni pagos efectuados.'));
     panel.append(seccion);
   }
