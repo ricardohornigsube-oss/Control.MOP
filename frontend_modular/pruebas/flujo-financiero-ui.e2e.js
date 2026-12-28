@@ -94,6 +94,8 @@ try {
   const resumen = pagina.locator('section.panel').filter({has:pagina.getByRole('heading',{name:'Resumen financiero interno'})});
   await resumen.getByText(/Facturado bruto:.*1\.000/).waitFor();
   await resumen.getByText(/Pagos netos:.*400.*Saldo DTE:.*600/).waitFor();
+  await resumen.getByText('Estado: Saldo pendiente', {exact:true}).waitFor();
+  assert.equal(await resumen.getByText(/montos o vínculos por revisar/).count(), 0);
   const movimientos = pagina.locator('.ux-movimientos-financieros');
   await movimientos.getByRole('row').filter({hasText:'Pago QA'}).getByText('Factura · Factura QA',{exact:true}).waitFor();
   await pagina.setViewportSize({width:1440,height:900});
@@ -102,6 +104,14 @@ try {
   await pagina.getByRole('row').filter({hasText:'QA-FLUJO-UI'}).getByRole('button',{name:'Abrir'}).click();
   await pagina.locator('button[role="tab"][data-tab="Finanzas"]').click();
   await movimientos.getByRole('row').filter({hasText:'Pago QA'}).waitFor();
+  // Simula un registro antiguo inconsistente que la interfaz actual no permite crear.
+  await pagina.evaluate(async () => {
+    const factura = records.find(r => r.processId === 'QA-FLUJO-UI' && r.type === 'Factura');
+    await tx('records','readwrite', s => s.put({id:'qa-nota-antigua', processId:'QA-FLUJO-UI', type:'Nota de crédito', detail:'Nota antigua ficticia', installmentId:factura.installmentId, sourceId:factura.id, amount:1001}));
+    await refresh(); render();
+  });
+  await resumen.getByText('Estado: Revisar movimientos financieros', {exact:true}).waitFor();
+  await resumen.getByText(/Los totales tienen saldos negativos/).waitFor();
   assert.deepEqual(errores, []);
   console.log('Flujo financiero desde la interfaz: contrato, cuotas, factura, pago y persistencia comprobados.');
   await contexto.close();

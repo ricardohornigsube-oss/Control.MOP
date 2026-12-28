@@ -30,6 +30,25 @@
     }
     return generarPlanOriginal();
   };
+  function movimientosConProblemas(id) {
+    const propios = records.filter(r => r.processId === id);
+    return propios.filter(r => {
+      if (!['Factura','Nota de crédito','Pago','Reverso'].includes(r.type)) return false;
+      if (r.amount === '' || r.amount == null || !Number.isSafeInteger(Number(r.amount)) || Number(r.amount) <= 0) return true;
+      const cuota = propios.find(c => c.id === r.installmentId && c.type === 'Cuota planificada');
+      if (!cuota) return true;
+      if (r.type === 'Factura') return Boolean(r.sourceId);
+      const esperado = r.type === 'Reverso' ? 'Pago' : 'Factura';
+      return !propios.some(o => o.id === r.sourceId && o.id !== r.id && o.type === esperado && o.installmentId === cuota.id);
+    });
+  }
+  const estadoPagoOriginal = calculatePaymentStatus;
+  calculatePaymentStatus = function (id) {
+    const resumen = calculateFinancialSummary(id);
+    if (movimientosConProblemas(id).length || resumen.net < 0 || resumen.paid < 0 || resumen.balance < 0)
+      return 'Revisar movimientos financieros';
+    return estadoPagoOriginal(id);
+  };
   function botonEditar(proceso, nombreCampo, texto) {
     const boton = crear('button', '', texto);
     boton.type = 'button';
@@ -303,7 +322,8 @@
         x.id !== r.id && x.type === esperado && x.installmentId === r.installmentId);
       const motivo = !cuota ? 'Falta una cuota válida de este proceso' :
         esperado && !origen ? `Falta una ${esperado.toLocaleLowerCase('es')} de origen válida para esta cuota` :
-        r.type === 'Factura' && r.sourceId ? 'La factura tiene un origen inesperado' : '';
+        r.type === 'Factura' && r.sourceId ? 'La factura tiene un origen inesperado' :
+        r.amount === '' || r.amount == null || !Number.isSafeInteger(Number(r.amount)) || Number(r.amount) <= 0 ? 'El monto debe ser un entero en pesos mayor que cero' : '';
       if (motivo) revisar.push({registro:r, motivo});
       fila.append(crear('td', '', r.date || 'Sin fecha'), crear('td', '', `${r.type} · ${r.detail || 'Sin detalle'}`));
       const celdaCuota = document.createElement('td');
@@ -334,8 +354,8 @@
     const resumen = crear('div', 'ux-revision-movimientos');
     resumen.setAttribute('aria-label', 'Relaciones financieras por revisar');
     if (revisar.length) {
-      resumen.append(crear('strong', '', `${revisar.length} movimiento${revisar.length === 1 ? '' : 's'} con relaciones por revisar`),
-        crear('p', '', 'Abre cada registro para revisar su cuota y documento de origen. No se corrigen automáticamente.'));
+      resumen.append(crear('strong', '', `${revisar.length} movimiento${revisar.length === 1 ? '' : 's'} por revisar`),
+        crear('p', '', 'Abre cada registro para revisar su monto, cuota y documento de origen. No se corrigen automáticamente.'));
       const lista = crear('ul');
       for (const {registro, motivo} of revisar) {
         const item = crear('li');
@@ -873,6 +893,20 @@
       const resumen = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Resumen financiero interno');
       const aviso = resumen?.querySelector('.notice');
       if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
+      if (resumen) {
+        const problemas = movimientosConProblemas(p.id);
+        const cifras = calculateFinancialSummary(p.id);
+        if (problemas.length || cifras.net < 0 || cifras.paid < 0 || cifras.balance < 0) {
+          const advertencia = crear('p', 'ux-aviso', problemas.length ?
+            `${problemas.length} movimiento(s) presentan montos o vínculos por revisar. Los totales pueden incluir esos registros; no los interpretes como conciliados.` :
+            'Los totales tienen saldos negativos; revisa facturas, notas de crédito, pagos y reversos antes de tomar decisiones.');
+          advertencia.setAttribute('role', 'status');
+          resumen.append(advertencia);
+          const acceso = crear('a', 'ux-ir-movimientos', 'Revisar movimientos del proceso ↓');
+          acceso.href = '#ux-movimientos-financieros'; resumen.append(acceso);
+          app.querySelector('.ux-movimientos-financieros')?.setAttribute('id', 'ux-movimientos-financieros');
+        }
+      }
     }
     if (p && tab === 'Resumen') rutaExpediente(app, p);
     if (p && tab === 'Documentos') {
