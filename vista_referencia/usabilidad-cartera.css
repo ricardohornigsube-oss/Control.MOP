@@ -1,0 +1,5 @@
+.ux-aviso,.ux-proximo-paso,.ux-guia{background:#eef6fb;border:1px solid #c6dfe9;border-left:4px solid #0069b4;border-radius:8px;padding:1rem;margin:.75rem 0;color:#173750}
+.ux-proximo-paso p,.ux-guia p{margin:.5rem 0}.ux-guia ol{margin:.5rem 0;padding-left:1.3rem}.ux-guia li{margin:.3rem 0}.ux-nota{font-size:.9rem;color:#425c6e}
+.ux-tabla-ayuda{display:none;margin:.5rem 0;color:#425c6e;font-size:.9rem}.tablewrap:focus-visible{outline:3px solid #e0701e;outline-offset:3px}
+.ux-error-campo{display:block;color:#a01e16;font-weight:600;margin-top:.25rem}[aria-invalid="true"]{border-color:#a01e16!important}
+@media(max-width:700px){.ux-tabla-ayuda{display:block}.ux-proximo-paso button{width:100%}.ux-tabla-vacia table{min-width:0}.ux-tabla-vacia thead{display:none}.ux-tabla-vacia td{white-space:normal}}

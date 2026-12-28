@@ -14,6 +14,8 @@ try {
   page.on('pageerror', error => errores.push(error.message));
   await page.goto('http://127.0.0.1:4174/', {waitUntil: 'networkidle'});
   await page.locator('#nav button').first().waitFor();
+  await page.getByText('Aún no hay procesos en este navegador.', {exact:false}).waitFor();
+  assert.equal(await page.locator('.help-start').evaluate(el => el.open), true);
   await page.locator('button[data-act="new"]').first().click();
   const form = page.locator('#processform');
   await form.locator('[name="id"]').fill('QA-PLAN-1');
@@ -152,6 +154,9 @@ try {
   assert.equal(await actividad.locator('[name="responsible"]').isVisible(), true);
   assert.equal(await actividad.locator('[name="amount"]').isVisible(), false);
   await actividad.locator('[name="detail"]').fill('Revisión técnica ficticia');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  assert.equal(await actividad.locator('[name="responsible"]').getAttribute('aria-invalid'), 'true');
+  await actividad.getByText('Completa este campo para continuar.').first().waitFor();
   await actividad.locator('[name="responsible"]').fill('Persona QA');
   await actividad.locator('[name="reviewArea"]').fill('Contraparte técnica');
   await actividad.locator('[name="recordStatus"]').selectOption('Aprobado');
@@ -178,6 +183,8 @@ try {
     await refresh(); render();
   });
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
+  await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
+  await page.getByText(/no acreditan recepción conforme, pago oficial ni conciliación/).waitFor();
   await page.locator('#app button[data-act="addrecord"]').first().click();
   await actividad.locator('[name="type"]').selectOption('Pago');
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
@@ -226,6 +233,19 @@ try {
   await page.locator('button[role="tab"][data-tab="Resumen"]').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('button[role="tab"][data-tab="Resumen"]').getAttribute('aria-selected'), 'true');
+  await page.locator('[aria-label="Orientación por etapa"]').getByText('Siguiente paso orientativo').waitFor();
+  await page.evaluate(async () => {
+    const p = processes.find(x => x.id === 'QA-PLAN-1');
+    Object.assign(p, {recurrent:'Sí', endDate:'2028-12-31', leadDays:365, successor:'QA-PLAN-2'});
+    await tx('processes','readwrite',s=>s.put(p)); await refresh(); render();
+  });
+  await page.locator('button[role="tab"][data-tab="Continuidad"]').click();
+  await page.getByText(/Fecha orientativa para iniciar la preparación: 01-01-2028/).waitFor();
+  await page.getByText(/Sucesor registrado: QA-PLAN-2/).waitFor();
+  await page.getByText(/no acredita cobertura contractual efectiva/).waitFor();
+  await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
+  assert.equal(await page.locator('.ux-tabla-ayuda').first().isVisible(), true);
+  assert.equal(await page.locator('.tablewrap[role="region"][tabindex="0"]').count() > 0, true);
   assert.deepEqual(errores, []);
   await context.close();
   console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
