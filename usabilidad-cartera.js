@@ -333,6 +333,28 @@
     const referencia = tab === 'Finanzas' ? app.querySelector('.ux-movimientos-financieros') : app.querySelector('.ux-proximo-paso');
     if (referencia) referencia.before(panel);
   }
+  function revisarPlanFinanciero(panel, proceso) {
+    const cuotas = records.filter(r => r.processId === proceso.id && r.type === 'Cuota planificada');
+    const montoValido = valor => valor !== '' && valor != null && Number.isSafeInteger(Number(valor)) && Number(valor) >= 0;
+    const contrato = montoValido(proceso.contractAmount) && Number(proceso.contractAmount) > 0 ? Number(proceso.contractAmount) : null;
+    const incompletas = cuotas.filter(c => !montoValido(c.amount));
+    const suma = incompletas.length ? null : cuotas.reduce((total, cuota) => total + Number(cuota.amount), 0);
+    const seccion = crear('div', 'ux-revision-plan');
+    seccion.setAttribute('aria-label', 'Revisión del plan de pagos');
+    seccion.append(crear('strong', '', 'Revisión rápida del plan'));
+    const lista = crear('ul');
+    lista.append(crear('li', '', contrato === null ? 'Falta informar un monto contractual mayor que cero.' : `Monto contractual informado: ${money(contrato)}.`));
+    if (!cuotas.length) lista.append(crear('li', '', 'Aún no hay cuotas planificadas para este proceso.'));
+    else if (suma === null || !Number.isSafeInteger(suma)) lista.append(crear('li', '', `Hay ${cuotas.length} cuota(s); revisa sus montos antes de comparar con el contrato.`));
+    else {
+      lista.append(crear('li', '', `Cuotas planificadas: ${cuotas.length} · total ${money(suma)}.`));
+      if (contrato !== null) lista.append(crear('li', '', suma === contrato ? 'El total de las cuotas coincide con el monto contractual informado.' : `El total de cuotas ${suma < contrato ? 'es menor' : 'supera'} al contrato en ${money(Math.abs(contrato - suma))}; revisa la planificación.`));
+    }
+    const sinFecha = cuotas.filter(c => !c.date).length;
+    if (sinFecha) lista.append(crear('li', '', `${sinFecha} cuota(s) sin fecha; revisa cuándo corresponde cada pago.`));
+    seccion.append(lista, crear('p', 'ux-nota', 'Comparación orientativa de registros internos; no confirma presupuesto disponible ni pagos efectuados.'));
+    panel.append(seccion);
+  }
   function documentosImplementacion(app, proceso) {
     if (app.querySelector('.ux-docs-implementacion')) return;
     const documentos = records.filter(r => r.processId === proceso.id && r.type === 'Versión documental' &&
@@ -775,6 +797,7 @@
         guia.append(lista, crear('p', 'ux-nota', 'Son registros internos; no acreditan recepción conforme, pago oficial ni conciliación.'));
         guia.append(botonEditar(p, 'contractAmount', 'Revisar datos del contrato'));
         panel.querySelector('h3').after(guia);
+        revisarPlanFinanciero(guia, p);
       }
       const resumen = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Resumen financiero interno');
       const aviso = resumen?.querySelector('.notice');
