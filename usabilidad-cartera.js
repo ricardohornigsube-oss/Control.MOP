@@ -387,6 +387,101 @@
     selector.addEventListener('change', actualizar);
     actualizar();
   }
+  const filtrosBitacora = new Map();
+  const normalizarBusquedaBitacora = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+  const fechaBitacora = valor => {
+    const fecha = String(valor || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return '';
+    const analizada = new Date(fecha + 'T00:00:00Z');
+    return !Number.isNaN(analizada.valueOf()) && analizada.toISOString().slice(0,10) === fecha ? fecha : '';
+  };
+  function areaBitacora(registro, porId) {
+    if (registro.recordArea) return {area:registro.recordArea, origen:'registrada'};
+    const documento = registro.documentRecordId && porId.get(registro.documentRecordId);
+    const etapaDocumento = registro.documentStage || (documento?.type === 'Versión documental' ? documento.documentStage : '');
+    const areaDocumento = areaPorEtapaDocumento[etapaDocumento];
+    if (areaDocumento) return {area:areaDocumento, origen:'etapa documental'};
+    const tipos = {
+      RFI:['RFI','Pregunta RFI','Respuesta RFI','Validación RFI','Observación RFI'],
+      'Licitación':['Bases','Licitación','Pregunta licitación','Aclaración licitación','Oferta','Evaluación','Adjudicación','Validación licitación','Observación licitación'],
+      'Contrato y operación':['Contrato','Orden de compra','Recepción','Garantía','SLA / KPI','Modificación contractual','Recepción final','Cierre contractual'],
+      Implementación:['Hito de implementación','Observación de implementación','Acuerdo de proyecto','Entregable de proyecto'],
+      Operación:['Hito de operación'],
+      Continuidad:['Aprendizaje para renovación'],
+      Finanzas:['Cuota planificada','Factura','Nota de crédito','Pago','Reverso','Costo único','Costo recurrente']
+    };
+    const coincidencia = Object.entries(tipos).find(([, nombres]) => nombres.includes(registro.type));
+    return coincidencia ? {area:coincidencia[0], origen:'inferida del tipo'} : {area:'Sin etapa indicada', origen:'sin definir'};
+  }
+  function orientarBitacora(app, proceso) {
+    const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Bitácora completa del expediente');
+    const tabla = panel?.querySelector('table'), contenedor = tabla?.closest('.tablewrap');
+    if (!panel || !tabla || !contenedor || panel.querySelector('.ux-filtro-bitacora')) return;
+    const registros = records.filter(r => r.processId === proceso.id);
+    const porId = new Map(registros.map(r => [r.id, r]));
+    const filas = [...tabla.querySelectorAll('tbody tr')].map(fila => {
+      const id = fila.querySelector('[data-act="editrecord"]')?.dataset.id;
+      const registro = porId.get(id);
+      return registro ? {fila, registro, etapa:areaBitacora(registro, porId)} : null;
+    }).filter(Boolean);
+    for (const {fila, etapa, registro} of filas) {
+      const etiqueta = crear('small', 'ux-etapa-bitacora', etapa.origen === 'inferida del tipo' ?
+        `Etapa sugerida por tipo: ${etapa.area}` : etapa.origen === 'sin definir' ?
+          'Etapa sin definir' : `Etapa: ${etapa.area}`);
+      fila.cells[1]?.append(etiqueta);
+      if (registro.date && !fechaBitacora(registro.date))
+        fila.cells[0]?.append(crear('small', 'ux-etapa-bitacora', 'Fecha no válida; revisar'));
+    }
+    const estado = filtrosBitacora.get(proceso.id) || {etapa:'', texto:'', desde:'', hasta:''};
+    const controles = crear('div', 'ux-filtro-bitacora');
+    controles.append(crear('strong', '', 'Encontrar registros de este proceso'));
+    const campos = crear('div', 'ux-bitacora-campos');
+    const etiquetaEtapa = crear('label'); etiquetaEtapa.append(crear('span', '', 'Etapa'));
+    const etapa = document.createElement('select'); etapa.name='ux-etapa-bitacora';
+    etapa.add(new Option('Todas las etapas', ''));
+    for (const valor of [...new Set(filas.map(x=>x.etapa.area))].sort((a,b)=>a.localeCompare(b,'es')))
+      etapa.add(new Option(valor, valor));
+    etapa.value = estado.etapa;
+    etiquetaEtapa.append(etapa); campos.append(etiquetaEtapa);
+    const etiquetaTexto = crear('label'); etiquetaTexto.append(crear('span', '', 'Buscar en la bitácora'));
+    const texto = document.createElement('input'); texto.type='search'; texto.placeholder='Actividad, persona o referencia';
+    texto.value=estado.texto; etiquetaTexto.append(texto); campos.append(etiquetaTexto); controles.append(campos);
+    const fechas = document.createElement('details'); fechas.className='ux-bitacora-fechas';
+    fechas.append(crear('summary', '', 'Filtrar por fechas · opcional'));
+    const camposFecha = crear('div', 'ux-bitacora-campos');
+    const crearFecha = (nombre, valor) => {
+      const etiqueta=crear('label'); etiqueta.append(crear('span', '', nombre));
+      const input=document.createElement('input'); input.type='date'; input.value=valor;
+      etiqueta.append(input); camposFecha.append(etiqueta); return input;
+    };
+    const desde=crearFecha('Desde', estado.desde), hasta=crearFecha('Hasta', estado.hasta);
+    fechas.append(camposFecha, crear('p', 'ux-nota', 'Con un rango de fechas se excluyen los registros sin fecha válida.'));
+    fechas.open=!!(estado.desde || estado.hasta); controles.append(fechas);
+    const acciones=crear('div', 'ux-bitacora-acciones'), limpiar=crear('button', '', 'Limpiar filtros de bitácora');
+    limpiar.type='button'; acciones.append(limpiar);
+    const resumen=crear('p', 'ux-nota'); resumen.setAttribute('role','status'); acciones.append(resumen); controles.append(acciones);
+    contenedor.classList.add('ux-bitacora-tabla'); contenedor.before(controles);
+    const actualizar = () => {
+      filtrosBitacora.set(proceso.id, {etapa:etapa.value, texto:texto.value, desde:desde.value, hasta:hasta.value});
+      const rangoInvalido=!!(desde.value && hasta.value && desde.value > hasta.value);
+      const termino=normalizarBusquedaBitacora(texto.value.trim());
+      let visibles=0;
+      for (const item of filas) {
+        const r=item.registro;
+        const buscable=normalizarBusquedaBitacora([r.type,r.detail,r.reference,r.responsible,r.reviewArea].join(' '));
+        const fecha=fechaBitacora(r.date);
+        const coincideFecha=(!desde.value && !hasta.value) || (!!fecha && (!desde.value || fecha>=desde.value) && (!hasta.value || fecha<=hasta.value));
+        const coincide=!rangoInvalido && (!etapa.value || item.etapa.area===etapa.value) && (!termino || buscable.includes(termino)) && coincideFecha;
+        item.fila.hidden=!coincide;
+        if (coincide) visibles++;
+      }
+      resumen.textContent=rangoInvalido ? 'La fecha «Desde» no puede ser posterior a «Hasta».' :
+        `Mostrando ${visibles} de ${filas.length} ${filas.length === 1 ? 'registro' : 'registros'} de este proceso.`;
+    };
+    for (const control of [etapa,texto,desde,hasta]) control.addEventListener(control === texto ? 'input' : 'change', actualizar);
+    limpiar.addEventListener('click', () => {etapa.value='';texto.value='';desde.value='';hasta.value='';fechas.open=false;actualizar();texto.focus()});
+    actualizar();
+  }
   function mejorarTablas() {
     document.querySelectorAll('#app .tablewrap').forEach(contenedor => {
       if (!contenedor.querySelector('table')) return;
@@ -412,7 +507,10 @@
       const validacionesMovil = !!selected && tab === 'Validaciones' && !sinDatos &&
         !!contenedor.closest('section.panel')?.querySelector('.ux-validaciones-guia') &&
         encabezados.join('|') === 'Documento|Persona / rol|Área|Estado|Comentario|Fecha|Acción';
-      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil || validacionesMovil;
+      const bitacoraMovil = !!selected && tab === 'Bitácora completa' && !sinDatos &&
+        !!contenedor.closest('section.panel')?.querySelector('.ux-filtro-bitacora') &&
+        encabezados.join('|') === 'Fecha|Tipo / etapa|Actividad y referencia|Responsable / estado|Monto|Acción';
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil || validacionesMovil || bitacoraMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -545,6 +643,7 @@
       }
     }
     if (p && tab === 'Validaciones') { orientarValidaciones(app, p); revisionesDocumentales(app, p); }
+    if (p && tab === 'Bitácora completa') orientarBitacora(app, p);
     if (p) integrarEtapa(app, p);
     if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
     if (p && tab === 'Continuidad') {
