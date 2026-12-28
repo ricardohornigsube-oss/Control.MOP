@@ -2,6 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 
 execFileSync(process.execPath, [fileURLToPath(new URL('./pac-fechas.cjs', import.meta.url))], {stdio:'inherit'});
 execFileSync(process.execPath, [fileURLToPath(new URL('./orientacion-compra.cjs', import.meta.url))], {stdio:'inherit'});
@@ -317,6 +318,65 @@ try {
   assert.equal(await page.locator('#title').textContent(), 'Inicio');
   assert.deepEqual(errores, []);
   await context.close();
+  // Respaldo y restauración completos entre navegadores aislados, con adjunto ficticio.
+  const origen = await browser.newContext({viewport:{width:1440,height:900}, acceptDownloads:true});
+  const primeraPagina = await origen.newPage();
+  await primeraPagina.goto('http://127.0.0.1:4174/', {waitUntil:'networkidle'});
+  await primeraPagina.locator('button[data-act="new"]').first().click();
+  await primeraPagina.locator('#processform [name="id"]').fill('QA-RESP-1');
+  await primeraPagina.locator('#processform [name="name"]').fill('Respaldo ficticio');
+  await primeraPagina.locator('#processform').getByRole('button', {name:'Guardar proceso'}).click();
+  await primeraPagina.locator('#dialog').waitFor({state:'hidden'});
+  await primeraPagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await primeraPagina.getByRole('row').filter({hasText:'QA-RESP-1'}).getByRole('button', {name:'Abrir'}).click();
+  await primeraPagina.locator('button[role="tab"][data-tab="RFI"]').click();
+  await primeraPagina.locator('#app button[data-act="addrecord"]').first().click();
+  await primeraPagina.locator('#recordform [name="detail"]').fill('RFI ficticio con adjunto');
+  await primeraPagina.locator('#recordform input[type="file"]').setInputFiles({name:'ejemplo.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 prueba aislada')});
+  await primeraPagina.locator('#recordform').getByRole('button', {name:'Guardar registro'}).click();
+  await primeraPagina.locator('#dialog').waitFor({state:'hidden'});
+  await primeraPagina.locator('#nav button').filter({hasText:'Reportes'}).click();
+  const selectorReporte = primeraPagina.locator('#reporte-tipo');
+  await selectorReporte.focus();
+  await selectorReporte.selectOption('finanzas');
+  assert.equal(await selectorReporte.evaluate(e=>e===document.activeElement), true);
+  const [reporte] = await Promise.all([
+    primeraPagina.waitForEvent('download'),
+    primeraPagina.getByRole('button', {name:'Descargar CSV'}).click()
+  ]);
+  assert.match(readFileSync(await reporte.path(), 'utf8'), /QA-RESP-1/);
+  await primeraPagina.getByRole('searchbox', {name:'Buscar proceso o responsable'}).fill('sin coincidencia');
+  const [sinResultados] = await Promise.all([
+    primeraPagina.waitForEvent('download'),
+    primeraPagina.getByRole('button', {name:'Descargar CSV'}).click()
+  ]);
+  assert.doesNotMatch(readFileSync(await sinResultados.path(), 'utf8'), /QA-RESP-1/);
+  await primeraPagina.locator('#nav button').filter({hasText:'Configuración y Respaldo'}).click();
+  await primeraPagina.getByRole('heading', {name:'1. Guardar una copia'}).waitFor();
+  await primeraPagina.getByRole('heading', {name:'2. Revisar o restaurar una copia'}).waitFor();
+  assert.equal(await primeraPagina.evaluate(() => !!(document.querySelector('.ux-backup-paso .notice').compareDocumentPosition(document.querySelector('#importfile')) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+  await primeraPagina.getByRole('button', {name:'Agregar copia QA sin reemplazar'}).waitFor();
+  const [descarga] = await Promise.all([
+    primeraPagina.waitForEvent('download'),
+    primeraPagina.getByRole('button', {name:'Exportar respaldo JSON'}).click()
+  ]);
+  const contenido = readFileSync(await descarga.path());
+  const copia = JSON.parse(contenido.toString('utf8'));
+  assert.equal(copia.processes.length, 1);
+  assert.equal(copia.records.length, 1);
+  assert.match(copia.records[0].recordAttachment, /ejemplo\.pdf/);
+  const destino = await browser.newContext({viewport:{width:1440,height:900}});
+  const segundaPagina = await destino.newPage();
+  await segundaPagina.goto('http://127.0.0.1:4174/', {waitUntil:'networkidle'});
+  await segundaPagina.locator('#nav button').filter({hasText:'Configuración y Respaldo'}).click();
+  await segundaPagina.locator('#importfile').setInputFiles({name:'respaldo-qa.json',mimeType:'application/json',buffer:contenido});
+  await segundaPagina.locator('#backup-preview').getByText(/1 procesos y 1 registros/).waitFor();
+  const confirmacion = segundaPagina.waitForEvent('dialog').then(async d=>{const texto=d.message();await d.accept();return texto});
+  await segundaPagina.getByRole('button', {name:'Validar y restaurar (reemplaza datos)'}).click();
+  assert.match(await confirmacion, /reemplazarán/);
+  await segundaPagina.waitForFunction(() => processes.some(p=>p.id==='QA-RESP-1') && records.some(r=>r.detail==='RFI ficticio con adjunto'));
+  assert.equal(await segundaPagina.evaluate(() => records[0].recordAttachment), copia.records[0].recordAttachment);
+  await origen.close(); await destino.close();
   console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
 } finally {
   await browser.close();
