@@ -64,11 +64,18 @@
       const titulo = contenedor.closest('section')?.querySelector('h2,h3')?.textContent.trim() || 'datos';
       const filas = contenedor.querySelectorAll('tbody tr');
       const sinDatos = filas.length === 1 && filas[0].cells.length === 1 && filas[0].cells[0].colSpan > 1;
+      const encabezados = [...contenedor.querySelectorAll('thead th')].map(x => x.textContent.trim());
+      const carteraMovil = !selected && view === 'Cartera' && !sinDatos &&
+        encabezados.join('|') === 'Servicio / proceso|Etapa actual|Responsable|Próxima acción|Presupuesto|Acción' &&
+        [...filas].every(fila => fila.cells.length === encabezados.length);
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
+      contenedor.classList.toggle('ux-cartera-movil', carteraMovil);
+      if (carteraMovil) for (const fila of filas) [...fila.cells].forEach((celda, i) => celda.dataset.label = encabezados[i]);
       contenedor.setAttribute('role', 'region');
-      contenedor.setAttribute('aria-label', `Tabla de ${titulo}; desplaza horizontalmente para ver todas las columnas`);
+      contenedor.setAttribute('aria-label', carteraMovil ? `Listado de ${titulo}` :
+        `Tabla de ${titulo}; desplaza horizontalmente para ver todas las columnas`);
       contenedor.tabIndex = 0;
-      if (!sinDatos) {
+      if (!sinDatos && !carteraMovil) {
         const ayuda = crear('p', 'ux-tabla-ayuda', 'En pantallas pequeñas, desliza la tabla hacia los lados para ver todas las columnas.');
         contenedor.before(ayuda);
       }
@@ -77,9 +84,33 @@
   function mejorarPantalla() {
     const app = document.querySelector('#app');
     if (!app) return;
+    if (!selected && view === 'Cartera') {
+      const contador = [...app.querySelectorAll('section.panel h3')].find(h => h.textContent.trim() === '1 procesos');
+      if (contador) contador.textContent = '1 proceso';
+    }
     const panelFiltros = app.querySelector('[aria-label="Filtros de cartera"]');
     if (panelFiltros) {
-      const nombres = {stage:'Etapa', status:'Estado', unit:'Unidad', year:'Año RFI',
+      const busqueda = crear('label', 'ux-busqueda-cartera');
+      busqueda.append(crear('span', '', 'Buscar proceso o responsable'));
+      const texto = document.createElement('input');
+      texto.type = 'search';
+      texto.dataset.filter = 'q';
+      texto.maxLength = 200;
+      texto.placeholder = 'Nombre, ID, servicio o responsable';
+      texto.value = filters.q || '';
+      const ayuda = crear('small', '', 'Busca por nombre, ID, servicio, responsable, RFI o licitación en esta cartera.');
+      busqueda.append(texto, ayuda);
+      panelFiltros.prepend(busqueda);
+      const aplicarBusqueda = evento => {
+        if (evento.isComposing) return;
+        filters.q = texto.value;
+        const anterior = document.querySelector('#search');
+        if (anterior) anterior.value = texto.value;
+        render();
+      };
+      texto.addEventListener('input', aplicarBusqueda);
+      texto.addEventListener('compositionend', aplicarBusqueda);
+      const nombres = {q:'Búsqueda', stage:'Etapa', status:'Estado', unit:'Unidad', year:'Año RFI',
         tenderYear:'Año licitación', rfiId:'ID RFI', mpId:'ID licitación', serviceKey:'Servicio'};
       const activos = Object.entries(nombres).filter(([clave]) => String(filters[clave] || '').trim());
       if (activos.length) {
@@ -169,7 +200,10 @@
   render = function (...args) {
     const detalleAnterior = document.querySelector('#app details.advanced');
     const estabaAbierto = detalleAnterior?.open;
-    const filtroEnFoco = document.activeElement?.dataset?.filter;
+    const focoAnterior = document.activeElement;
+    const filtroEnFoco = focoAnterior?.dataset?.filter;
+    const inicio = filtroEnFoco === 'q' ? focoAnterior.selectionStart : null;
+    const fin = filtroEnFoco === 'q' ? focoAnterior.selectionEnd : null;
     const resultado = anterior.apply(this, args);
     mejorarPantalla();
     const nuevoDetalle = document.querySelector('#app details.advanced');
@@ -177,6 +211,7 @@
     if (filtroEnFoco) {
       const reemplazo = [...document.querySelectorAll('#app [data-filter]')].find(c => c.dataset.filter === filtroEnFoco);
       reemplazo?.focus({preventScroll:true});
+      if (filtroEnFoco === 'q' && inicio !== null && fin !== null) reemplazo?.setSelectionRange(inicio, fin);
     }
     return resultado;
   };
@@ -193,6 +228,11 @@
     const nombre = opciones[siguiente]?.dataset.tab;
     opciones[siguiente]?.click();
     [...document.querySelectorAll('button[role="tab"]')].find(b => b.dataset.tab === nombre)?.focus();
+  });
+  document.querySelector('#nav')?.addEventListener('click', evento => {
+    if (!evento.target.closest('button[data-view]') || !matchMedia('(max-width:700px)').matches) return;
+    document.querySelector('#nav').classList.remove('open');
+    document.querySelector('#navtoggle')?.setAttribute('aria-expanded', 'false');
   });
 
   const abrirRegistro = recordForm;

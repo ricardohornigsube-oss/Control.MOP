@@ -13,9 +13,11 @@ try {
     await page.locator('#nav button').first().waitFor({state:'attached'});
     if(viewport.width<700) await page.locator('#navtoggle').click();
     for(const vista of ['Inicio','Cartera','Tablero por etapas','Contratos y Continuidad','Finanzas','PAC y presupuesto','Reportes','Configuración y Respaldo']){
+      if(viewport.width<700 && !await page.locator('#nav').evaluate(e=>e.classList.contains('open'))) await page.locator('#navtoggle').click();
       await page.locator('#nav button').filter({hasText:vista}).click();
       assert.equal(await page.locator('#title').textContent(),vista);
     }
+    if(viewport.width<700 && !await page.locator('#nav').evaluate(e=>e.classList.contains('open'))) await page.locator('#navtoggle').click();
     await page.locator('#nav button').filter({hasText:'Inicio'}).click();
     await page.locator('button[data-act="new"]').first().click();
     await page.getByText('Agregar otros datos ahora · opcional',{exact:true}).click();
@@ -35,6 +37,7 @@ try {
     assert.equal(await page.locator('#processform [name="status"]').inputValue(),'En preparación');
     await page.locator('#processform').getByRole('button',{name:'Guardar proceso'}).click();
     await page.locator('#dialog').waitFor({state:'hidden'});
+    if(viewport.width<700 && !await page.locator('#nav').evaluate(e=>e.classList.contains('open'))) await page.locator('#navtoggle').click();
     await page.locator('#nav button').filter({hasText:'Cartera'}).click();
     await page.getByRole('row').filter({hasText:'QA-UX-PUBLICA'}).getByRole('button',{name:'Abrir'}).click();
     const principales=['Resumen','RFI','Licitación','Contrato y operación','Finanzas','Continuidad'];
