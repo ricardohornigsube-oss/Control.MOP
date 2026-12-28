@@ -340,6 +340,21 @@ try {
   await selectorReporte.focus();
   await selectorReporte.selectOption('finanzas');
   assert.equal(await selectorReporte.evaluate(e=>e===document.activeElement), true);
+  await primeraPagina.getByText('1 proceso incluido', {exact:false}).waitFor();
+  await primeraPagina.getByText('Facturado neto: facturas menos notas de crédito.', {exact:false}).waitFor();
+  await primeraPagina.setViewportSize({width:390,height:844});
+  const filaReporte = primeraPagina.getByRole('row').filter({hasText:'QA-RESP-1'});
+  await filaReporte.waitFor();
+  const enlaceReporte = filaReporte.getByRole('button', {name:'Abrir expediente'});
+  const ubicacion = await enlaceReporte.boundingBox();
+  assert.ok(ubicacion && ubicacion.x >= 0 && ubicacion.x + ubicacion.width <= 390);
+  assert.equal(await filaReporte.getByText('No informado').count() > 0, true);
+  await enlaceReporte.click();
+  assert.equal(await primeraPagina.locator('#title').textContent(), 'Ficha 360°');
+  await primeraPagina.locator('button[data-act="back"]').first().click();
+  assert.equal(await primeraPagina.locator('#title').textContent(), 'Reportes');
+  assert.equal(await primeraPagina.locator('#reporte-tipo').inputValue(), 'finanzas');
+  await primeraPagina.setViewportSize({width:1440,height:900});
   const [reporte] = await Promise.all([
     primeraPagina.waitForEvent('download'),
     primeraPagina.getByRole('button', {name:'Descargar CSV'}).click()

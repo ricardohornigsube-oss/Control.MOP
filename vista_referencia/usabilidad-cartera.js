@@ -96,14 +96,21 @@
       const carteraMovil = !selected && view === 'Cartera' && !sinDatos &&
         encabezados.join('|') === 'Servicio / proceso|Etapa actual|Responsable|Próxima acción|Presupuesto|Acción' &&
         [...filas].every(fila => fila.cells.length === encabezados.length);
+      const reporteMovil = !selected && view === 'Reportes' && !sinDatos &&
+        encabezados.join('|') === 'Servicio|ID proceso|Proceso|Etapa|Responsable|ID RFI|ID licitación|Término|Facturado neto|Pagado neto|Saldo facturado|Expediente' &&
+        [...filas].every(fila => fila.cells.length === encabezados.length);
+      const adaptable = carteraMovil || reporteMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
-      contenedor.classList.toggle('ux-cartera-movil', carteraMovil);
-      if (carteraMovil) for (const fila of filas) [...fila.cells].forEach((celda, i) => celda.dataset.label = encabezados[i]);
+      contenedor.classList.toggle('ux-cartera-movil', adaptable);
+      if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
+        celda.dataset.label = encabezados[i];
+        if (reporteMovil && !celda.textContent.trim() && !celda.querySelector('button')) celda.textContent = 'No informado';
+      });
       contenedor.setAttribute('role', 'region');
-      contenedor.setAttribute('aria-label', carteraMovil ? `Listado de ${titulo}` :
+      contenedor.setAttribute('aria-label', adaptable ? `Listado de ${titulo}` :
         `Tabla de ${titulo}; desplaza horizontalmente para ver todas las columnas`);
       contenedor.tabIndex = 0;
-      if (!sinDatos && !carteraMovil) {
+      if (!sinDatos && !adaptable) {
         const ayuda = crear('p', 'ux-tabla-ayuda', 'En pantallas pequeñas, desliza la tabla hacia los lados para ver todas las columnas.');
         contenedor.before(ayuda);
       }
@@ -117,6 +124,13 @@
       if (contador) contador.textContent = '1 proceso';
     }
     if (!selected && view === 'Configuración y Respaldo') ordenarRespaldo(app);
+    if (!selected && view === 'Reportes') {
+      const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Reportes de gestión');
+      const aviso = panel?.querySelector('.notice');
+      if (aviso) aviso.after(crear('p', 'ux-nota', 'Facturado neto: facturas menos notas de crédito. Pagado neto: pagos menos reversos. Saldo facturado: facturado neto menos pagado neto, según los registros del proceso.'));
+      const corte = panel?.querySelector('h3 + p');
+      if (corte) corte.textContent = corte.textContent.replace(/\b1 procesos incluidos\b/, '1 proceso incluido');
+    }
     const panelFiltros = app.querySelector('[aria-label="Filtros de cartera"]');
     if (panelFiltros) {
       const busqueda = crear('label', 'ux-busqueda-cartera');
