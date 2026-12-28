@@ -60,6 +60,7 @@ try {
   const fila = page.getByRole('row').filter({hasText: 'QA-PLAN-1'});
   await fila.getByRole('button', {name: 'Abrir'}).click();
   const panel = page.locator('[aria-label="Planificación inicial"]');
+  await panel.getByText('Ver antecedentes y ruta de compra', {exact:true}).click();
   await panel.getByText('Mejorar conectividad ficticia', {exact: true}).waitFor();
   await panel.getByText('PAC-QA', {exact: true}).waitFor();
   await panel.getByText('Licitación pública', {exact: true}).waitFor();
@@ -77,6 +78,7 @@ try {
   await form.locator('[name="needSites"]').fill('Sede QA actualizada');
   await form.getByRole('button', {name: 'Guardar proceso'}).click();
   await page.locator('#dialog').waitFor({state: 'hidden'});
+  await page.locator('[aria-label="Planificación inicial"]').getByText('Ver antecedentes y ruta de compra', {exact:true}).click();
   await page.locator('[aria-label="Planificación inicial"]').getByText('Sede QA actualizada').waitFor();
   await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
   await page.locator('button[data-act="new"]').first().click();
@@ -184,6 +186,9 @@ try {
   });
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
+  await page.getByRole('button', {name:'Revisar datos del contrato'}).click();
+  assert.equal(await form.locator('[name="contractAmount"]').isVisible(), true);
+  await form.getByRole('button', {name:'Cancelar'}).click();
   await page.getByText(/no acreditan recepción conforme, pago oficial ni conciliación/).waitFor();
   await page.locator('#app button[data-act="addrecord"]').first().click();
   await actividad.locator('[name="type"]').selectOption('Pago');
@@ -234,6 +239,13 @@ try {
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('button[role="tab"][data-tab="Resumen"]').getAttribute('aria-selected'), 'true');
   await page.locator('[aria-label="Orientación por etapa"]').getByText('Siguiente paso orientativo').waitFor();
+  await page.locator('[aria-label="Orientación por etapa"]').getByRole('button', {name:'Completar planificación'}).click();
+  assert.equal(await form.locator('[name="purchaseRoute"]').isVisible(), true);
+  await form.getByRole('button', {name:'Cancelar'}).click();
+  await page.locator('button[role="tab"][data-tab="Resumen"]').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('button[role="tab"][data-tab="RFI"]').getAttribute('aria-selected'), 'true');
+  assert.equal(await page.locator('button[role="tab"][data-tab="RFI"]').evaluate(e => e === document.activeElement), true);
   await page.evaluate(async () => {
     const p = processes.find(x => x.id === 'QA-PLAN-1');
     Object.assign(p, {recurrent:'Sí', endDate:'2028-12-31', leadDays:365, successor:'QA-PLAN-2'});
@@ -243,6 +255,11 @@ try {
   await page.getByText(/Fecha orientativa para iniciar la preparación: 01-01-2028/).waitFor();
   await page.getByText(/Sucesor registrado: QA-PLAN-2/).waitFor();
   await page.getByText(/no acredita cobertura contractual efectiva/).waitFor();
+  await page.getByRole('button', {name:'Editar datos de continuidad'}).click();
+  assert.equal(await form.locator('[name="recurrent"]').isVisible(), true);
+  await form.getByRole('button', {name:'Cancelar'}).click();
+  await page.evaluate(async () => {const p=processes.find(x=>x.id==='QA-PLAN-1');p.leadDays=0;await tx('processes','readwrite',s=>s.put(p));await refresh();render()});
+  await page.getByText(/Anticipación: 0 días/).waitFor();
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   assert.equal(await page.locator('.ux-tabla-ayuda').first().isVisible(), true);
   assert.equal(await page.locator('.tablewrap[role="region"][tabindex="0"]').count() > 0, true);
