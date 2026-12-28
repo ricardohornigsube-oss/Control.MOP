@@ -151,6 +151,22 @@
       return area ? area === etapa : tiposAnteriores[etapa].includes(r.type);
     });
   }
+  function abrirVersion(documento) {
+    if (!documento || documento.processId !== selected) return;
+    tab = 'Documentos'; render();
+    requestAnimationFrame(() => {
+      const destino = [...document.querySelectorAll('#documentos-locales [data-version-id]')].find(e => e.dataset.versionId === documento.id);
+      if (destino) { destino.tabIndex = -1; destino.scrollIntoView({block:'start'}); destino.focus({preventScroll:true}); }
+      else alert('No fue posible mostrar esta versión. Revisa la sección Documentos.');
+    });
+  }
+  function botonVersion(documento) {
+    const boton = crear('button', '', 'Ver archivo y revisiones');
+    boton.type = 'button';
+    boton.setAttribute('aria-label', `Ver archivo y revisiones: ${documento.documentType || 'Documento'} · versión ${documento.documentVersion || 'sin versión'}`);
+    boton.addEventListener('click', () => abrirVersion(documento));
+    return boton;
+  }
   function integrarEtapa(app, proceso) {
     const titulos = {'RFI':'RFI · Consulta al mercado','Licitación':'Licitación · Seguimiento','Contrato y operación':'Contrato, implementación y operación'};
     const titulo = titulos[tab];
@@ -158,6 +174,14 @@
     const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === titulo);
     const lista = panel?.querySelector(':scope > ul');
     if (!lista) return;
+    if (['RFI','Licitación'].includes(tab) && !panel.querySelector('.ux-editar-identificador')) {
+      const rfi = tab === 'RFI';
+      const boton = botonEditar(proceso, rfi ? 'rfiId' : 'mp',
+        rfi ? (proceso.rfiId ? 'Editar datos del RFI' : 'Completar datos del RFI') :
+          (proceso.mp ? 'Editar datos de licitación' : 'Completar datos de licitación'));
+      boton.classList.add('ux-editar-identificador');
+      panel.querySelector('button[data-act="addrecord"]')?.before(boton);
+    }
     const filas = registrosEtapa(proceso, tab);
     const ids = new Set(filas.map(r => r.id));
     for (const item of [...lista.children]) {
@@ -181,6 +205,25 @@
       if (registro && !registro.recordArea && !areaPorEtapaDocumento[registro.documentStage] && ambiguos.includes(registro.type) && !item.querySelector('.ux-ambito-anterior')) {
         item.append(crear('small', 'ux-ambito-anterior', ' · Registro anterior sin etapa explícita; revisar su ubicación.'));
       }
+      if (!registro || item.querySelector('.ux-acciones-etapa')) continue;
+      const acciones = crear('span', 'ux-acciones-etapa');
+      if (registro.type === 'Versión documental') {
+        acciones.append(crear('small', '', `Documento: ${registro.documentType || 'Sin nombre'} · versión ${registro.documentVersion || 'Sin versión'}`));
+        if (registro.fileContent) acciones.append(botonVersion(registro));
+      }
+      if (registro.recordAttachment) {
+        try {
+          const adjunto = JSON.parse(registro.recordAttachment);
+          const contenido = String(adjunto.content || '').match(/^data:[^,]*;base64,([a-z0-9+/=]+)$/i);
+          if (contenido) {
+            const enlace = crear('a', '', `Descargar adjunto: ${adjunto.name || 'Archivo'}`);
+            enlace.href = 'data:application/octet-stream;base64,' + contenido[1];
+            enlace.download = adjunto.name || 'archivo';
+            acciones.append(enlace);
+          } else acciones.append(crear('small', '', 'Adjunto no disponible; revisar.'));
+        } catch { acciones.append(crear('small', '', 'Adjunto no disponible; revisar.')); }
+      }
+      if (acciones.childNodes.length) item.append(acciones);
     }
     if (tab === 'Contrato y operación' && !panel.querySelector('.ux-ir-libro')) {
       const boton = crear('button', 'ux-ir-libro', 'Ver libro de implementación');
@@ -272,7 +315,9 @@
       item.append(document.createTextNode(`${documento.documentType || 'Documento'} · versión ${documento.documentVersion || 'Sin versión'} `));
       const abrir = crear('button', '', 'Ver registro documental');
       abrir.type = 'button'; abrir.dataset.act = 'editrecord'; abrir.dataset.id = documento.id;
-      item.append(abrir); lista.append(item);
+      item.append(abrir);
+      if (documento.fileContent) item.append(botonVersion(documento));
+      lista.append(item);
     }
     if (documentos.length) panel.append(lista);
     const ir = crear('button', '', 'Ir a documentos y versiones');
@@ -304,13 +349,7 @@
       if (documento?.fileContent) {
         const boton = crear('button', '', 'Ver versión');
         boton.type = 'button'; boton.setAttribute('aria-label', `Ver versión: ${nombre}`);
-        boton.addEventListener('click', () => {
-          tab = 'Documentos'; render();
-          requestAnimationFrame(() => {
-            const destino = [...document.querySelectorAll('#documentos-locales [data-version-id]')].find(e => e.dataset.versionId === documento.id);
-            if (destino) { destino.tabIndex = -1; destino.scrollIntoView({block:'start'}); destino.focus({preventScroll:true}); }
-          });
-        });
+        boton.addEventListener('click', () => abrirVersion(documento));
         accion.append(boton);
       } else if (documento) {
         const boton = crear('button', '', 'Ver registro documental');
