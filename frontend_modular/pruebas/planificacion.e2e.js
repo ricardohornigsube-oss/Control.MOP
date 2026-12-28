@@ -60,6 +60,14 @@ try {
   await page.locator('#nav button').filter({hasText: 'Cartera'}).click();
   const fila = page.getByRole('row').filter({hasText: 'QA-PLAN-1'});
   await fila.getByRole('button', {name: 'Abrir'}).click();
+  const ruta = page.locator('[aria-label="Relación de los antecedentes del proceso"]');
+  await ruta.getByText('Internet QA', {exact:true}).waitFor();
+  await ruta.getByText('ID: RFI-QA-1', {exact:true}).waitFor();
+  await ruta.getByText('ID: LIC-QA-1', {exact:true}).waitFor();
+  await ruta.getByText('Monto contractual sin informar', {exact:true}).waitFor();
+  await ruta.getByRole('button', {name:'Ir a Finanzas'}).click();
+  await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
+  await ruta.getByRole('button', {name:'Ir a Resumen'}).click();
   const panel = page.locator('[aria-label="Planificación inicial"]');
   await panel.getByText('Ver antecedentes y ruta de compra', {exact:true}).click();
   await panel.getByText('Mejorar conectividad ficticia', {exact: true}).waitFor();

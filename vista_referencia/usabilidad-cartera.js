@@ -306,6 +306,33 @@
     const plan = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
     if (plan) plan.after(panel);
   }
+  function rutaExpediente(app, proceso) {
+    const panel = crear('section', 'panel ux-ruta-expediente');
+    panel.setAttribute('aria-label', 'Relación de los antecedentes del proceso');
+    panel.append(crear('h3', '', 'Del servicio al control financiero'),
+      crear('p', '', 'Consulta los antecedentes de este expediente en cada etapa. Los datos indicados no verifican actuaciones oficiales.'));
+    const lista = crear('ol', 'ux-ruta-lista');
+    const pasos = [
+      ['Servicio', proceso.serviceKey || 'Servicio común sin indicar', 'Resumen'],
+      ['Consulta al mercado / RFI', proceso.rfiId ? `ID: ${proceso.rfiId}` : 'Sin ID registrado; puede no corresponder', 'RFI'],
+      ['Licitación', proceso.mp ? `ID: ${proceso.mp}` : 'Sin ID registrado; puede no corresponder', 'Licitación'],
+      ['Contrato y operación', Number(proceso.contractAmount) > 0 ? `Monto informado: ${money(proceso.contractAmount)}` : 'Monto contractual sin informar', 'Contrato y operación'],
+      ['Cuotas y movimientos', 'Revisa cuotas, facturas y pagos de este expediente', 'Finanzas']
+    ];
+    for (const [titulo, detalle, destino] of pasos) {
+      const item = crear('li');
+      item.append(crear('strong', '', titulo), crear('span', '', detalle));
+      if (destino !== tab) {
+        const boton = crear('button', '', `Ir a ${destino}`);
+        boton.type = 'button'; boton.dataset.act = 'tab'; boton.dataset.tab = destino;
+        item.append(boton);
+      }
+      lista.append(item);
+    }
+    panel.append(lista);
+    const referencia = tab === 'Finanzas' ? app.querySelector('.ux-movimientos-financieros') : app.querySelector('.ux-proximo-paso');
+    if (referencia) referencia.before(panel);
+  }
   function documentosImplementacion(app, proceso) {
     if (app.querySelector('.ux-docs-implementacion')) return;
     const documentos = records.filter(r => r.processId === proceso.id && r.type === 'Versión documental' &&
@@ -738,6 +765,7 @@
     }
     if (p && tab === 'Finanzas') {
       movimientosFinancieros(app, p);
+      rutaExpediente(app, p);
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
       if (panel) {
         const guia = crear('div', 'ux-guia');
@@ -752,6 +780,7 @@
       const aviso = resumen?.querySelector('.notice');
       if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
     }
+    if (p && tab === 'Resumen') rutaExpediente(app, p);
     if (p && tab === 'Documentos') {
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Documentos y referencias');
       const resumen = panel?.querySelector('.section-title .muted');
