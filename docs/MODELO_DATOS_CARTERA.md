@@ -211,6 +211,15 @@ La vista también muestra antecesores que apuntan al proceso actual y advierte
 vínculos con otro servicio. Estas relaciones declaradas no acreditan cobertura
 contractual efectiva ni reemplazan la revisión institucional.
 
+La bitácora local permite filtrar registros de un proceso por etapa, texto y
+fecha. Usa el área guardada; si no existe, puede mostrar una etapa sugerida por
+un tipo inequívoco o la etapa ya declarada en una versión documental vinculada.
+Los registros ambiguos quedan como «Sin etapa indicada». Estas etiquetas se
+calculan solo para la vista y no reclasifican ni modifican datos anteriores.
+Al usar un rango se excluyen registros sin fecha válida y se señala si el rango
+está invertido. La bitácora sigue siendo editable y no constituye auditoría
+institucional inmutable.
+
 ## Pendiente para integración segura
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento

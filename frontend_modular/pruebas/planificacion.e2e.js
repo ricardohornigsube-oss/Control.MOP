@@ -513,3 +513,4 @@ try {
 }
 execFileSync(process.execPath, [fileURLToPath(new URL('./documentos-ux.e2e.js', import.meta.url))], {stdio:'inherit'});
 execFileSync(process.execPath, [fileURLToPath(new URL('./validaciones-ux.e2e.js', import.meta.url))], {stdio:'inherit'});
+execFileSync(process.execPath, [fileURLToPath(new URL('./bitacora-ux.e2e.js', import.meta.url))], {stdio:'inherit'});
