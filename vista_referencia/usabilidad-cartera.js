@@ -261,6 +261,7 @@
     const panel = crear('section', 'panel ux-movimientos-financieros');
     panel.append(crear('h3', '', 'Movimientos financieros del proceso'),
       crear('p', '', 'Cada movimiento conserva su cuota y documento de origen. Abre un registro para revisar sus antecedentes.'));
+    const revisar = [];
     const contenedor = crear('div', 'tablewrap');
     const tabla = crear('table'), cabecera = document.createElement('thead'), tr = document.createElement('tr');
     const nombres = ['Fecha','Tipo','Cuota','Origen','Monto','Acción'];
@@ -277,6 +278,10 @@
       const esperado = r.type === 'Reverso' ? 'Pago' : ['Pago','Nota de crédito'].includes(r.type) ? 'Factura' : '';
       const origen = esperado && cuota && records.find(x => x.processId === proceso.id && x.id === r.sourceId &&
         x.id !== r.id && x.type === esperado && x.installmentId === r.installmentId);
+      const motivo = !cuota ? 'Falta una cuota válida de este proceso' :
+        esperado && !origen ? `Falta una ${esperado.toLocaleLowerCase('es')} de origen válida para esta cuota` :
+        r.type === 'Factura' && r.sourceId ? 'La factura tiene un origen inesperado' : '';
+      if (motivo) revisar.push({registro:r, motivo});
       fila.append(crear('td', '', r.date || 'Sin fecha'), crear('td', '', `${r.type} · ${r.detail || 'Sin detalle'}`));
       const celdaCuota = document.createElement('td');
       celdaCuota.append(crear('span', '', cuota ? cuota.detail || 'Cuota sin detalle' : 'Sin cuota válida; revisar'));
@@ -302,7 +307,27 @@
       boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = r.id;
       accion.append(boton); fila.append(accion); cuerpo.append(fila);
     }
-    tabla.append(cuerpo); contenedor.append(tabla); panel.append(contenedor);
+    tabla.append(cuerpo); contenedor.append(tabla);
+    const resumen = crear('div', 'ux-revision-movimientos');
+    resumen.setAttribute('aria-label', 'Relaciones financieras por revisar');
+    if (revisar.length) {
+      resumen.append(crear('strong', '', `${revisar.length} movimiento${revisar.length === 1 ? '' : 's'} con relaciones por revisar`),
+        crear('p', '', 'Abre cada registro para revisar su cuota y documento de origen. No se corrigen automáticamente.'));
+      const lista = crear('ul');
+      for (const {registro, motivo} of revisar) {
+        const item = crear('li');
+        item.append(crear('span', '', `${registro.type} · ${registro.detail || 'Sin detalle'}: ${motivo}. `));
+        const boton = crear('button', '', 'Revisar movimiento');
+        boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = registro.id;
+        boton.setAttribute('aria-label', `Revisar movimiento: ${registro.detail || 'sin detalle'}`);
+        item.append(boton); lista.append(item);
+      }
+      resumen.append(lista);
+    } else resumen.append(crear('p', '', movimientos.length ?
+      'No se detectaron vínculos faltantes en los movimientos mostrados. Revisa también los montos y antecedentes.' :
+      'No hay movimientos para revisar todavía.'));
+    resumen.append(crear('p', 'ux-nota', 'Esta revisión no acredita pagos oficiales ni conciliación financiera.'));
+    panel.append(resumen, contenedor);
     const plan = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
     if (plan) plan.after(panel);
   }

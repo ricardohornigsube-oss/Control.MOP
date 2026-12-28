@@ -278,6 +278,13 @@ try {
   await revisionPlan.getByText('El total de las cuotas coincide con el monto contractual informado.').waitFor();
   await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
   const movimientos = page.locator('.ux-movimientos-financieros');
+  const relaciones = movimientos.locator('[aria-label="Relaciones financieras por revisar"]');
+  await relaciones.getByText('4 movimientos con relaciones por revisar', {exact:true}).waitFor();
+  await relaciones.getByText(/Referencia de otra cuota: Falta una factura de origen válida/).waitFor();
+  assert.equal(await relaciones.getByText('Factura B', {exact:false}).count(), 0);
+  await relaciones.getByRole('button', {name:'Revisar movimiento: Referencia de otra cuota'}).click();
+  assert.equal(await actividad.locator('[name="detail"]').inputValue(), 'Referencia de otra cuota');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   assert.doesNotMatch(await movimientos.innerText(), /3\.000/);
   await movimientos.getByText('Factura · Factura A', {exact:true}).first().waitFor();
   const pagoConCuota = movimientos.getByRole('row').filter({hasText:'Pago A'});
