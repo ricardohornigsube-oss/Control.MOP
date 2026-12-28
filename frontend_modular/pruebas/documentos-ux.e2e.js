@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 const navegador = await chromium.launch({headless:true});
 try {
@@ -97,11 +98,36 @@ try {
   await pagina.waitForFunction(() => document.activeElement?.dataset?.versionId &&
     records.find(r => r.id === document.activeElement.dataset.versionId)?.documentType === 'Informe RFI');
   assert.equal(await pagina.locator('button[role="tab"][data-tab="Documentos"]').getAttribute('aria-selected'), 'true');
-  await pagina.setViewportSize({width:1440,height:900});
   await pagina.locator('button[role="tab"][data-tab="RFI"]').click();
   const filaRfi = pagina.locator('#app li').filter({hasText:'Primera versión RFI'});
-  await filaRfi.getByRole('button', {name:'Abrir registro'}).click();
+  await pagina.getByRole('button', {name:'Completar datos del RFI'}).click();
+  assert.equal(await proceso.locator('[name="rfiId"]').isVisible(), true);
+  await proceso.locator('[name="rfiId"]').fill('QA-RFI-ACCESO');
+  await proceso.getByRole('button', {name:'Guardar proceso'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  await pagina.getByText('ID RFI: QA-RFI-ACCESO', {exact:false}).waitFor();
+  const accesoRfi = filaRfi.getByRole('button', {name:'Ver archivo y revisiones: Informe RFI · versión 1.0'});
+  const cajaRfi = await accesoRfi.boundingBox();
+  assert.ok(cajaRfi && cajaRfi.x >= 0 && cajaRfi.x+cajaRfi.width <= 390);
+  await accesoRfi.click();
+  await pagina.waitForFunction(() => document.activeElement?.dataset?.versionId &&
+    records.find(r => r.id === document.activeElement.dataset.versionId)?.documentType === 'Informe RFI');
+  await pagina.locator('button[role="tab"][data-tab="RFI"]').click();
+  await pagina.setViewportSize({width:1440,height:900});
+  await pagina.locator('#app button[data-act="addrecord"]').first().click();
   const actividad = pagina.locator('#recordform');
+  await actividad.locator('[name="type"]').selectOption('Pregunta RFI');
+  await actividad.locator('[name="detail"]').fill('Consulta con adjunto ficticio');
+  await actividad.locator('input[type="file"]').setInputFiles({name:'pregunta.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 pregunta ficticia')});
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  const adjunto = pagina.locator('#app li').filter({hasText:'Consulta con adjunto ficticio'});
+  const [descarga] = await Promise.all([
+    pagina.waitForEvent('download'),
+    adjunto.getByRole('link', {name:'Descargar adjunto: pregunta.pdf'}).click()
+  ]);
+  assert.equal(readFileSync(await descarga.path(), 'utf8'), '%PDF-1.4 pregunta ficticia');
+  await filaRfi.getByRole('button', {name:'Abrir registro'}).click();
   await actividad.locator('[aria-label="Área del registro"]').selectOption('Licitación');
   await actividad.locator('[name="type"]').selectOption('Versión documental');
   const avisoArea = pagina.waitForEvent('dialog').then(async d=>{const mensaje=d.message();await d.accept();return mensaje});
@@ -116,11 +142,21 @@ try {
   await actividad.getByRole('button', {name:'Cancelar'}).click();
   assert.equal(await pagina.evaluate(() => records.find(r=>r.documentType==='Informe RFI').documentVersion), '1.0');
   await pagina.locator('button[role="tab"][data-tab="Licitación"]').click();
+  await pagina.getByRole('button', {name:'Completar datos de licitación'}).click();
+  assert.equal(await proceso.locator('[name="mp"]').isVisible(), true);
+  await proceso.locator('[name="mp"]').fill('QA-LIC-ACCESO');
+  await proceso.getByRole('button', {name:'Guardar proceso'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  assert.deepEqual(await pagina.evaluate(() => {const p=processes.find(x=>x.id==='QA-DOC-1');return [p.rfiId,p.mp]}), ['QA-RFI-ACCESO','QA-LIC-ACCESO']);
   await pagina.getByText('Archivo de prueba cargado', {exact:false}).first().waitFor();
   assert.equal(await pagina.getByText('Primera versión RFI', {exact:false}).count(), 0);
   await pagina.getByText('Más secciones del expediente', {exact:true}).click();
   await pagina.locator('button[role="tab"][data-tab="Libro de implementación"]').click();
-  await pagina.locator('.ux-docs-implementacion').getByText('Plan implementación · versión 1.0', {exact:false}).waitFor();
+  const docsImplementacion = pagina.locator('.ux-docs-implementacion');
+  await docsImplementacion.getByText('Plan implementación · versión 1.0', {exact:false}).waitFor();
+  await docsImplementacion.getByRole('button', {name:'Ver archivo y revisiones: Plan implementación · versión 1.0'}).click();
+  await pagina.waitForFunction(() => document.activeElement?.dataset?.versionId &&
+    records.find(r => r.id === document.activeElement.dataset.versionId)?.documentType === 'Plan implementación');
   await pagina.evaluate(async () => {
     await tx('records','readwrite',s=>s.put({id:'qa-doc-legado',processId:'QA-DOC-1',type:'Versión documental',detail:'Contrato anterior ficticio',documentType:'Contrato anterior',documentVersion:'1',documentStage:'Contrato',fileContent:'data:application/pdf;base64,JVBERg=='}));
     await refresh(); render();

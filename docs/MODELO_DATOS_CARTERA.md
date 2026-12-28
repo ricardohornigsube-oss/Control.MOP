@@ -195,6 +195,12 @@ La sección Validaciones muestra las revisiones que contienen
 disponible. Si falta, muestra una advertencia sin modificar el registro. Estas
 revisiones declaradas se presentan por separado y no sustituyen las
 validaciones internas ni acreditan aprobación oficial.
+Las vistas RFI y Licitación ofrecen acceso al formulario de sus respectivos
+identificadores, que siguen siendo campos distintos y declarados manualmente.
+Los registros con archivo de versión pueden abrir la versión y sus revisiones
+en Documentos; los adjuntos locales de actividad se pueden descargar desde la
+etapa. La vista de implementación también enlaza sus versiones. Estos accesos
+no publican ni sincronizan datos con Mercado Público.
 
 El panel de validaciones resume únicamente los registros del proceso y utiliza
 los mismos estados y nombres de área que el control local existente. Para
