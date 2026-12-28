@@ -896,6 +896,11 @@
       if (resumen) {
         const problemas = movimientosConProblemas(p.id);
         const cifras = calculateFinancialSummary(p.id);
+        const fechasIncompletas = records.filter(r => r.processId === p.id && ['Factura','Nota de crédito','Pago','Reverso'].includes(r.type) && !fechaBitacora(r.date)).length;
+        if (fechasIncompletas) {
+          const fechaAviso = crear('p', 'ux-aviso', `${fechasIncompletas} movimiento(s) no tienen fecha válida: figuran en este resumen, pero se excluyen del PAC por año. Abre los movimientos y completa sus fechas.`);
+          fechaAviso.setAttribute('role', 'status'); resumen.append(fechaAviso);
+        }
         if (problemas.length || cifras.net < 0 || cifras.paid < 0 || cifras.balance < 0) {
           const advertencia = crear('p', 'ux-aviso', problemas.length ?
             `${problemas.length} movimiento(s) presentan montos o vínculos por revisar. Los totales pueden incluir esos registros; no los interpretes como conciliados.` :
@@ -958,6 +963,14 @@
         }
         info.append(crear('p', 'ux-nota', 'La fecha es orientativa. Un sucesor registrado no acredita cobertura contractual efectiva.'));
         info.append(botonEditar(p, 'recurrent', 'Editar datos de continuidad'));
+        if (!p.successor) {
+          const crearSucesor = crear('button', '', 'Crear iniciativa para este servicio');
+          crearSucesor.type = 'button'; crearSucesor.disabled = !normalizarServicio(p.serviceKey);
+          crearSucesor.addEventListener('click', () => processForm({serviceKey:p.serviceKey}));
+          info.append(crearSucesor, crear('p', 'ux-nota', normalizarServicio(p.serviceKey) ?
+            'Se abrirá una iniciativa nueva con el servicio prellenado. Después de guardarla, vuelve a editar continuidad y selecciónala como sucesora. No se copian pagos ni documentos.' :
+            'Primero indica el servicio común en los datos del proceso para crear una iniciativa relacionada.'));
+        }
         panel.querySelector('h3').after(info);
         const linea = [...panel.querySelectorAll(':scope > p')].find(x => x.textContent.startsWith('Recurrente:'));
         if (linea) linea.textContent = `Recurrente: ${p.recurrent || 'Sin definir'} · Sucesor: ${p.successor || 'No informado'} · Anticipación: ${Number.isInteger(dias) && dias >= 0 ? dias : 'No válida'} días`;
@@ -1052,7 +1065,7 @@
       const t = tipo.value;
       const revision = ['Validación RFI','Validación licitación','Observación RFI','Observación licitación','Contraparte técnica'].includes(t);
       const movimiento = ['Factura','Nota de crédito','Pago','Reverso'].includes(t);
-      const requisitos = {responsible:revision, reviewArea:revision, recordStatus:['Validación RFI','Validación licitación'].includes(t),
+      const requisitos = {date:movimiento && !args[0]?.id, responsible:revision, reviewArea:revision, recordStatus:['Validación RFI','Validación licitación'].includes(t),
         installmentId:movimiento, sourceId:['Nota de crédito','Pago','Reverso'].includes(t), amount:movimiento,
         documentType:t === 'Versión documental', documentVersion:t === 'Versión documental'};
       Object.entries(requisitos).forEach(([nombre, requerido]) => {
@@ -1062,6 +1075,9 @@
         if (!requerido) { campo.removeAttribute('aria-invalid'); campo.closest('label')?.querySelector('.ux-error-campo')?.remove(); }
       });
       form.elements.amount.min = movimiento ? '1' : '0';
+      let ayudaFecha = form.querySelector('.ux-fecha-financiera');
+      if (!ayudaFecha) { ayudaFecha = crear('small', 'ux-fecha-financiera'); form.elements.date.closest('label')?.append(ayudaFecha); }
+      ayudaFecha.textContent = movimiento ? (args[0]?.id ? 'Los movimientos sin fecha no aparecen en el PAC por año. Completa la fecha si la conoces.' : 'Obligatoria para incluir el movimiento en el PAC del año correspondiente.') : '';
     };
     const mostrarError = campo => {
       const etiqueta = campo.closest('label');

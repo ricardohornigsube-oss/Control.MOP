@@ -86,6 +86,9 @@ try {
       await vinculos.getByText(/Factura de origen: Factura QA/).waitFor();
     }
     await form.getByRole('button',{name:'Guardar registro'}).click();
+    assert.equal(await form.locator('[name="date"]').getAttribute('aria-invalid'), 'true');
+    await form.locator('[name="date"]').fill('2028-01-15');
+    await form.getByRole('button',{name:'Guardar registro'}).click();
     await pagina.locator('#dialog').waitFor({state:'hidden'});
   }
   await movimiento('Factura','Factura QA',1000,false);

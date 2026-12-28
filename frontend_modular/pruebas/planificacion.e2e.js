@@ -283,6 +283,7 @@ try {
   const movimientos = page.locator('.ux-movimientos-financieros');
   const resumenFinanciero = page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Resumen financiero interno'})});
   await resumenFinanciero.getByText('Estado: Revisar movimientos financieros', {exact:true}).waitFor();
+  await resumenFinanciero.getByText(/no tienen fecha válida: figuran en este resumen, pero se excluyen del PAC/).waitFor();
   await resumenFinanciero.getByText(/6 movimiento\(s\) presentan montos o vínculos por revisar/).waitFor();
   assert.equal(await resumenFinanciero.getByRole('link',{name:'Revisar movimientos del proceso ↓'}).getAttribute('href'), '#ux-movimientos-financieros');
   const relaciones = movimientos.locator('[aria-label="Relaciones financieras por revisar"]');
@@ -344,6 +345,7 @@ try {
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-pago-a']);
   await actividad.locator('[name="type"]').selectOption('Nota de crédito');
+  await actividad.locator('[name="date"]').fill('2028-01-15');
   await actividad.locator('[name="sourceId"]').selectOption('qa-factura-a');
   await actividad.locator('[name="detail"]').fill('Nota excesiva ficticia');
   await actividad.locator('[name="amount"]').fill('950');

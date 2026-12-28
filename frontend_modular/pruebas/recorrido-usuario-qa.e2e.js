@@ -1,0 +1,250 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+const navegador = await chromium.launch({headless:true});
+const contexto = await navegador.newContext({viewport:{width:1440,height:900}});
+const pagina = await contexto.newPage();
+pagina.setDefaultTimeout(10000);
+let paso = 'inicio';
+const hechos = [];
+const ok = mensaje => { hechos.push(mensaje); console.log(`OK: ${mensaje}`); };
+const form = pagina.locator('#processform');
+const actividad = pagina.locator('#recordform');
+async function guardarProceso() { await form.getByRole('button',{name:'Guardar proceso'}).click(); await pagina.locator('#dialog').waitFor({state:'hidden'}); }
+async function abrirArea(nombre) {
+  const boton=pagina.locator(`button[role="tab"][data-tab="${nombre}"]`);
+  if (!await boton.isVisible()) await pagina.getByText('Más secciones del expediente',{exact:true}).click();
+  await boton.click();
+}
+async function registrar(area,tipo,detalle,extra={}) {
+  await abrirArea(area);
+  await pagina.locator('#app button[data-act="addrecord"]').first().click();
+  await actividad.locator('[name="type"]').selectOption(tipo);
+  await actividad.locator('[name="detail"]').fill(detalle);
+  if ((extra.persona || extra.unidad || extra.estado || extra.proveedor) && !await actividad.locator('[name="provider"]').isVisible()) {
+    const detalleResponsable = actividad.getByText('Responsables y revisión',{exact:true});
+    if (await detalleResponsable.isVisible() && !await detalleResponsable.locator('..').evaluate(el=>el.open)) await detalleResponsable.click();
+  }
+  if (extra.persona) await actividad.locator('[name="responsible"]').fill(extra.persona);
+  if (extra.unidad) await actividad.locator('[name="reviewArea"]').fill(extra.unidad);
+  if (extra.estado) await actividad.locator('[name="recordStatus"]').selectOption(extra.estado);
+  if (extra.proveedor) await actividad.locator('[name="provider"]').fill(extra.proveedor);
+  if (extra.fecha) await actividad.locator('[name="date"]').fill(extra.fecha);
+  if (extra.monto) await actividad.locator('[name="amount"]').fill(String(extra.monto));
+  await actividad.getByRole('button',{name:'Guardar registro'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+}
+async function editarProceso() { await pagina.locator('button[data-act="edit"]').first().click(); }
+
+try {
+  await pagina.goto(process.env.MOP_QA_URL || 'http://127.0.0.1:4174/',{waitUntil:'networkidle'});
+  paso='crear iniciativa';
+  await pagina.locator('button[data-act="new"]').first().click();
+  await form.locator('[name="id"]').fill('QA-INTEGRAL-2026');
+  await form.locator('[name="name"]').fill('Fibra óptica ficticia');
+  await form.locator('[name="serviceKey"]').fill('Fibra QA integral');
+  await form.getByText('Agregar otros datos ahora · opcional',{exact:true}).click();
+  await form.locator('[name="budget"]').fill('2400000');
+  await form.locator('input[type="file"]').setInputFiles({name:'idea.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 ejemplo ficticio')});
+  await guardarProceso();
+  await pagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await pagina.getByRole('row').filter({hasText:'QA-INTEGRAL-2026'}).getByRole('button',{name:'Abrir'}).click();
+  await pagina.getByText('Idea / necesidad',{exact:false}).first().waitFor();
+  ok('Iniciativa, presupuesto referencial y adjunto');
+
+  paso='RFI y validación';
+  await registrar('RFI','RFI','Redacción RFI de conectividad');
+  await registrar('RFI','Validación RFI','Revisión técnica RFI',{persona:'Ana QA',unidad:'Contraparte técnica',estado:'Aprobado'});
+  await editarProceso();
+  await form.getByText('RFI · completar cuando corresponda',{exact:true}).click();
+  await form.locator('[name="rfiId"]').fill('QA-RFI-2026');
+  await form.locator('[name="stage"]').selectOption('Publicación RFI registrada');
+  await guardarProceso();
+  await registrar('RFI','Pregunta RFI','Consulta ficticia del proveedor',{proveedor:'Proveedor QA'});
+  await registrar('RFI','Respuesta RFI','Respuesta técnica ficticia',{proveedor:'Proveedor QA'});
+  ok('RFI, validación, publicación declarada, pregunta y respuesta');
+
+  paso='documentos';
+  await abrirArea('Documentos');
+  const panelDocs=pagina.locator('#documentos-locales');
+  const docs=panelDocs.locator('.ux-carga-documental form');
+  await docs.locator('[name="nombre"]').fill('RFI fibra');
+  await docs.locator('[name="version"]').fill('1.0');
+  await docs.locator('[name="etapa"]').selectOption('RFI');
+  await docs.locator('[name="archivo"]').setInputFiles({name:'rfi.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 RFI ficticio')});
+  await docs.getByRole('button',{name:'Guardar versión'}).click();
+  await panelDocs.getByText('RFI fibra · versión 1.0',{exact:true}).waitFor();
+  const version=panelDocs.locator('#versiones-locales-lista .panel').filter({hasText:'RFI fibra · versión 1.0'});
+  await version.getByText('Registrar comentario o revisión de esta versión',{exact:true}).click();
+  await version.locator('[name="persona"]').fill('Ana QA');
+  await version.locator('[name="area"]').fill('Área técnica');
+  await version.locator('[name="decision"]').selectOption('Observado');
+  await version.locator('[name="observacion"]').fill('Precisar cobertura de sedes');
+  await version.getByRole('button',{name:'Guardar revisión local'}).click();
+  await version.getByText('Precisar cobertura de sedes',{exact:false}).waitFor();
+  const descargaPendiente = pagina.waitForEvent('download');
+  await version.getByRole('link',{name:'Descargar archivo'}).click();
+  const descarga = await descargaPendiente;
+  assert.equal((await readFile(await descarga.path())).toString(), '%PDF-1.4 RFI ficticio');
+  await panelDocs.getByText('Cargar una nueva versión',{exact:true}).click();
+  await docs.locator('[name="nombre"]').fill('RFI fibra');
+  await docs.locator('[name="version"]').fill('1.1');
+  await docs.locator('[name="etapa"]').selectOption('RFI');
+  await docs.locator('[name="archivo"]').setInputFiles({name:'rfi-v11.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 versión ficticia')});
+  await docs.locator('[name="comentario"]').fill('Cobertura actualizada');
+  await docs.getByRole('button',{name:'Guardar versión'}).click();
+  await panelDocs.getByText('RFI fibra · versión 1.1',{exact:true}).waitFor();
+  await panelDocs.getByText('RFI fibra · versión 1.0',{exact:true}).waitFor();
+  ok('Archivo RFI, descarga, dos versiones y comentario de revisión');
+
+  paso='licitación';
+  await registrar('Licitación','Bases','Bases técnicas y administrativas');
+  await registrar('Licitación','Validación licitación','Revisión abastecimiento',{persona:'Beatriz QA',unidad:'Abastecimiento',estado:'Aprobado'});
+  await registrar('Licitación','Validación licitación','Revisión jurídica',{persona:'Carlos QA',unidad:'Jurídica',estado:'Aprobado'});
+  await editarProceso();
+  await form.getByText('Licitación · completar cuando corresponda',{exact:true}).click();
+  await form.locator('[name="mp"]').fill('QA-LIC-2026');
+  await form.locator('[name="stage"]').selectOption('Publicación licitación registrada');
+  await guardarProceso();
+  await registrar('Licitación','Pregunta licitación','Consulta de bases',{proveedor:'Proveedor QA'});
+  await registrar('Licitación','Aclaración licitación','Respuesta de bases');
+  await registrar('Licitación','Oferta','Oferta técnica y económica',{proveedor:'Proveedor QA',monto:2400000});
+  await registrar('Licitación','Evaluación','Resultado técnico favorable');
+  await registrar('Licitación','Adjudicación','Adjudicación declarada',{monto:2400000});
+  ok('Bases, revisiones, publicación declarada, oferta, evaluación y adjudicación registrada');
+
+  paso='contrato e implementación';
+  await registrar('Contrato y operación','Contrato','Contrato de conectividad',{proveedor:'Proveedor QA',monto:2400000});
+  await editarProceso();
+  await form.getByText('Implementación y contrato',{exact:true}).click();
+  await form.locator('[name="contractAmount"]').fill('2400000');
+  await form.locator('[name="contractMonths"]').fill('2');
+  await form.locator('[name="contractStart"]').fill('2024-01-01');
+  await form.locator('[name="endDate"]').fill('2024-12-31');
+  await form.getByText('Continuidad y renovación',{exact:true}).click();
+  await form.locator('[name="recurrent"]').selectOption('Sí');
+  await guardarProceso();
+  await registrar('Libro de implementación','Hito de implementación','Instalación en sede QA',{fecha:'2024-02-01'});
+  ok('Contrato, fechas, recurrencia e hito de implementación');
+
+  paso='cuotas y pagos';
+  await abrirArea('Finanzas');
+  pagina.once('dialog', dialogo=>dialogo.accept());
+  await pagina.getByRole('button',{name:'Generar cuotas desde contrato'}).click();
+  const plan=pagina.locator('section.panel').filter({has:pagina.getByRole('heading',{name:'Plan de pagos por cuota'})});
+  await plan.getByText('El total de las cuotas coincide con el monto contractual informado.').waitFor();
+  const acceso=pagina.locator('[aria-label="Acciones guiadas de facturación y pago"]');
+  async function movimiento(tipo,detalle,monto,origen,fecha) {
+    await acceso.getByRole('button',{name:`Registrar ${tipo.toLowerCase()}`}).click();
+    await actividad.locator('[name="detail"]').fill(detalle);
+    await actividad.locator('[name="amount"]').fill(String(monto));
+    await actividad.locator('[name="installmentId"]').selectOption({label:'Cuota 1 de 2 · 2024-01-01'});
+    if(origen) await actividad.locator('[name="sourceId"]').selectOption({index:1});
+    await actividad.getByRole('button',{name:'Guardar registro'}).click();
+    assert.equal(await actividad.locator('[name="date"]').getAttribute('aria-invalid'),'true');
+    await actividad.locator('[name="date"]').fill(fecha);
+    await actividad.getByRole('button',{name:'Guardar registro'}).click();
+    await pagina.locator('#dialog').waitFor({state:'hidden'});
+  }
+  await movimiento('Factura','Factura QA',1200000,false,'2024-01-15');
+  await movimiento('Pago','Pago QA',400000,true,'2024-01-20');
+  const finanzas=pagina.locator('section.panel').filter({has:pagina.getByRole('heading',{name:'Resumen financiero interno'})});
+  await finanzas.getByText(/Facturado bruto:.*1\.200\.000/).waitFor();
+  await finanzas.getByText(/Pagos netos:.*400\.000.*Saldo DTE:.*800\.000/).waitFor();
+  ok('Dos cuotas, factura, pago parcial y saldo calculado');
+
+  paso='renovación';
+  await abrirArea('Continuidad');
+  await pagina.getByRole('button',{name:'Crear iniciativa para este servicio'}).click();
+  assert.equal(await form.locator('[name="serviceKey"]').inputValue(), 'Fibra QA integral');
+  await form.locator('[name="id"]').fill('QA-RENOVACION-2027');
+  await form.locator('[name="name"]').fill('Renovación fibra ficticia');
+  await guardarProceso();
+  await editarProceso();
+  await form.getByText('Continuidad y renovación',{exact:true}).click();
+  await form.locator('[name="successor"]').selectOption('QA-RENOVACION-2027');
+  await guardarProceso();
+  await abrirArea('Continuidad');
+  await pagina.getByText('QA-RENOVACION-2027',{exact:false}).first().waitFor();
+  await pagina.getByText(/Contrato vencido: hay sucesor registrado/).first().waitFor();
+  ok('Sucesor del mismo servicio asociado y alerta de vencimiento');
+  await pagina.reload({waitUntil:'networkidle'});
+  await pagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await pagina.getByRole('row').filter({hasText:'QA-RENOVACION-2027'}).waitFor();
+  await pagina.getByRole('row').filter({hasText:'QA-INTEGRAL-2026'}).waitFor();
+  ok('Registros visibles tras recargar en el mismo navegador aislado');
+  paso='RFI y licitación de renovación';
+  await pagina.getByRole('row').filter({hasText:'QA-RENOVACION-2027'}).getByRole('button',{name:'Abrir'}).click();
+  await registrar('RFI','RFI','Nuevo RFI de renovación');
+  await registrar('RFI','Validación RFI','Validación renovación',{persona:'Ana QA',unidad:'Contraparte técnica',estado:'Aprobado'});
+  await editarProceso();
+  await form.getByText('RFI · completar cuando corresponda',{exact:true}).click();
+  await form.locator('[name="rfiId"]').fill('QA-RFI-RENOVACION');
+  await form.locator('[name="stage"]').selectOption('Publicación RFI registrada');
+  await guardarProceso();
+  await registrar('Licitación','Bases','Nuevas bases renovación');
+  await registrar('Licitación','Validación licitación','Abastecimiento renovación',{persona:'Beatriz QA',unidad:'Abastecimiento',estado:'Aprobado'});
+  await registrar('Licitación','Validación licitación','Jurídica renovación',{persona:'Carlos QA',unidad:'Jurídica',estado:'Aprobado'});
+  await editarProceso();
+  await form.getByText('Licitación · completar cuando corresponda',{exact:true}).click();
+  await form.locator('[name="mp"]').fill('QA-LIC-RENOVACION');
+  await form.locator('[name="stage"]').selectOption('Publicación licitación registrada');
+  await guardarProceso();
+  await abrirArea('Finanzas');
+  assert.equal(await pagina.locator('.ux-movimientos-financieros').getByText('Pago QA',{exact:false}).count(),0);
+  await pagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await pagina.getByRole('row').filter({hasText:'QA-INTEGRAL-2026'}).getByRole('button',{name:'Abrir'}).click();
+  await abrirArea('Finanzas');
+  await pagina.locator('.ux-movimientos-financieros').getByRole('row').filter({hasText:'Pago QA'}).waitFor();
+  assert.equal(await pagina.evaluate(() => processes.find(p=>p.id==='QA-RENOVACION-2027').rfiId), 'QA-RFI-RENOVACION');
+  assert.equal(await pagina.evaluate(() => processes.find(p=>p.id==='QA-RENOVACION-2027').mp), 'QA-LIC-RENOVACION');
+  ok('Nuevo RFI y licitación de renovación, con pagos del proceso anterior separados');
+  paso='asignación presupuestaria global';
+  await pagina.locator('#nav button').filter({hasText:'PAC y presupuesto'}).click();
+  await pagina.locator('#pac-ano').fill('2024');
+  await pagina.getByRole('button',{name:'Aplicar filtros'}).click();
+  const global=pagina.locator('#pac-global');
+  await global.getByRole('button',{name:'Registrar asignación inicial'}).click();
+  const asignacion=pagina.locator('#pac-global-form');
+  await asignacion.locator('[name="subtitulo"]').fill('QA 22');
+  await asignacion.locator('[name="inicial"]').fill('3000000');
+  await asignacion.locator('[name="referencia"]').fill('Referencia ficticia');
+  await asignacion.getByRole('button',{name:'Guardar asignación'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  await global.getByRole('row').filter({hasText:'QA 22'}).first().getByText('$3.000.000',{exact:true}).first().waitFor();
+  ok('Asignación presupuestaria global ficticia registrada');
+  paso='planificación PAC y comparación';
+  await pagina.getByRole('button',{name:'Planificar proceso'}).click();
+  let pac=pagina.locator('#pac-form');
+  if(await pac.locator('[name="processId"]').inputValue() !== 'QA-INTEGRAL-2026') {
+    await pac.locator('[name="processId"]').selectOption('QA-INTEGRAL-2026');
+    pac=pagina.locator('#pac-form');
+  }
+  await pac.locator('[name="subtitulo"]').fill('QA 22');
+  await pac.locator('[name="item"]').fill('Conectividad de prueba');
+  await pac.getByText('Presupuesto asignado al proceso',{exact:true}).click();
+  await pac.locator('[name="presupuestoInicial"]').fill('2400000');
+  await pac.locator('[name="i0"]').fill('1200000');
+  await pac.locator('[name="v0"]').fill('1200000');
+  await pac.locator('[name="i1"]').fill('1200000');
+  await pac.locator('[name="v1"]').fill('1200000');
+  await pac.getByRole('button',{name:'Guardar planificación'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  const comparacion=pagina.locator('#pac-global').getByRole('row').filter({hasText:'QA 22'}).last();
+  await comparacion.getByText('$2.400.000',{exact:true}).waitFor();
+  await comparacion.getByText('$600.000',{exact:true}).waitFor();
+  ok('Plan PAC mensual y comparación global/asignado de prueba');
+  paso='fechas financieras y actualización PAC';
+  await pagina.getByText(/Registros sin fecha o con montos inválidos excluidos: 0/).waitFor();
+  const filaPac=pagina.locator('section.panel').filter({has:pagina.getByRole('heading',{name:'Detalle por proceso'})}).getByRole('row').filter({hasText:'QA-INTEGRAL-2026'});
+  await filaPac.getByText('$400.000',{exact:true}).waitFor();
+  await filaPac.getByText('$1.200.000',{exact:true}).first().waitFor();
+  ok('Al completar las fechas, factura y pago aparecen en el PAC del año correspondiente');
+} catch (error) {
+  console.error(`FALLO EN ${paso}: ${error.message}`);
+  process.exitCode=1;
+} finally {
+  console.log(`ETAPAS COMPLETADAS: ${hechos.join(' | ')}`);
+  await contexto.close(); await navegador.close();
+}
