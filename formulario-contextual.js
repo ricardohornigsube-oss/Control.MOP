@@ -12,6 +12,7 @@
     'Otros': ['Requerimiento','Validación interna','Tarea','Riesgo','Evidencia','Libro de Control Interno']
   };
   const contexto = {'RFI':'RFI','Licitación':'Licitación','Contrato y operación':'Contrato y operación','Finanzas':'Finanzas','Libro de implementación':'Implementación','Cronograma':'Implementación','Validaciones':'Validaciones','Documentos':'Documentos','Continuidad':'Continuidad','Servicio y renovaciones':'Continuidad','Trazabilidad':'Otros'};
+  const areaPorEtapaDocumento = {'Iniciativa':'Documentos','RFI':'RFI','Licitación':'Licitación','Contrato':'Contrato y operación','Implementación':'Implementación','Cierre':'Documentos'};
   const anterior = recordForm;
   recordForm = function (registro = {}) {
     anterior(registro);
@@ -27,6 +28,7 @@
     const visible = (elemento, mostrar) => { if (elemento) { elemento.hidden = !mostrar; elemento.style.display = mostrar ? '' : 'none'; } };
     const campo = (nombre, mostrar) => visible(form.elements[nombre]?.closest('label'), mostrar);
     const categoriaInicial = (registro.id && grupos[registro.recordArea] && registro.recordArea) ||
+      (registro.id && registro.type === 'Versión documental' && areaPorEtapaDocumento[registro.documentStage]) ||
       contexto[tab] || (registro.type && Object.keys(grupos).find(k => grupos[k].includes(registro.type))) || '';
     const selector = document.createElement('label');
     selector.textContent = 'Área del registro *';
@@ -104,6 +106,21 @@
       const datos = Object.fromEntries(new FormData(form));
       const existentes = records.filter(x => x.processId === selected);
       const dependientes = registro.id ? existentes.filter(x => x.sourceId === registro.id) : [];
+      if (registro.id && registro.type === 'Versión documental' && registro.fileContent) {
+        const areaOriginal = registro.recordArea || areaPorEtapaDocumento[registro.documentStage] || 'Documentos';
+        if (datos.type !== registro.type || (datos.recordArea && datos.recordArea !== areaOriginal)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          alert('Esta versión tiene un archivo asociado. Conserva su tipo y etapa; registra una nueva versión si necesitas otra etapa.');
+          return;
+        }
+        const revisiones = existentes.filter(x => x.documentRecordId === registro.id);
+        if (revisiones.length && (datos.documentType.trim() !== String(registro.documentType || '').trim() ||
+          datos.documentVersion.trim() !== String(registro.documentVersion || '').trim())) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          alert('Esta versión tiene revisiones vinculadas. Conserva su nombre y versión, o registra una nueva versión.');
+          return;
+        }
+      }
       const movimientosCuota = registro.id && registro.type === 'Cuota planificada' ?
         existentes.filter(x => x.installmentId === registro.id) : [];
       if (movimientosCuota.length && datos.type !== 'Cuota planificada') {
