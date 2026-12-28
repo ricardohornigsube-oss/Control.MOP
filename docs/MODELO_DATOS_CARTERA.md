@@ -191,6 +191,14 @@ desde el formulario genérico, y una versión con revisiones no puede cambiar su
 nombre o número desde ese formulario. La verificación de extensión no valida
 el contenido del archivo ni sustituye el análisis de seguridad institucional.
 
+El selector local de sucesor ofrece procesos del mismo servicio y omite
+candidatos que formarían ciclos. Un vínculo anterior que no cumpla esas
+condiciones se mantiene visible con una advertencia; no se modifica por abrir
+el formulario. Las validaciones existentes se ejecutan de nuevo al guardar.
+La vista también muestra antecesores que apuntan al proceso actual y advierte
+vínculos con otro servicio. Estas relaciones declaradas no acreditan cobertura
+contractual efectiva ni reemplazan la revisión institucional.
+
 ## Pendiente para integración segura
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento
