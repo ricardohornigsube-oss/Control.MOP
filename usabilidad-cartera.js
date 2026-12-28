@@ -43,6 +43,34 @@
     }
     panel.append(extendido, botonEditar(proceso, 'purchaseRoute', 'Completar planificación'));
   }
+  function ordenarRespaldo(app) {
+    const archivo = app.querySelector('#importfile');
+    const panel = archivo?.closest('section.panel');
+    const fila = archivo?.closest('.row');
+    const etiqueta = archivo?.closest('label');
+    const exportar = fila?.querySelector('[data-act="export"]');
+    const restaurar = fila?.querySelector('[data-act="import"]');
+    const recuperar = fila?.querySelector('[data-act="recover"]');
+    const previa = fila?.querySelector('#backup-preview');
+    const aviso = panel?.querySelector('.notice');
+    if (!panel || !fila || !etiqueta || !exportar || !restaurar || !recuperar || !previa || !aviso) return;
+    const guardar = crear('div', 'ux-backup-paso');
+    guardar.append(crear('h4', '', '1. Guardar una copia'), crear('p', '', 'Descarga el respaldo antes de cambiar de equipo o restaurar datos.'), exportar);
+    const importar = crear('div', 'ux-backup-paso');
+    importar.append(crear('h4', '', '2. Revisar o restaurar una copia'), aviso);
+    importar.append(crear('p', '', 'Selecciona un JSON para ver su contenido. Restaurar reemplaza la información; la opción QA solo agrega ejemplos ficticios compatibles.'));
+    const textoEtiqueta = [...etiqueta.childNodes].find(n => n.nodeType === Node.TEXT_NODE);
+    if (textoEtiqueta) textoEtiqueta.textContent = 'Seleccionar archivo de respaldo JSON';
+    restaurar.textContent = 'Validar y restaurar (reemplaza datos)';
+    importar.append(etiqueta);
+    const botonQA = fila.querySelector('#qa-aditivo');
+    if (botonQA) importar.append(botonQA);
+    importar.append(previa, restaurar);
+    const opciones = crear('details', 'ux-backup-opciones');
+    opciones.append(crear('summary', '', 'Recuperar la copia anterior'),
+      crear('p', '', 'Si existe una copia anterior en este navegador, puedes recuperarla tras confirmar el reemplazo.'), recuperar);
+    fila.replaceWith(guardar, importar, opciones);
+  }
   const etapaSeccion = etapa => {
     if (/RFI/i.test(etapa)) return ['RFI', 'Revisar antecedentes, consultas y validaciones del RFI.'];
     if (/bases|licitación|ofertas|evaluación|adjudicación/i.test(etapa)) return ['Licitación', 'Revisar bases, consultas, ofertas y validaciones de la licitación.'];
@@ -88,6 +116,7 @@
       const contador = [...app.querySelectorAll('section.panel h3')].find(h => h.textContent.trim() === '1 procesos');
       if (contador) contador.textContent = '1 proceso';
     }
+    if (!selected && view === 'Configuración y Respaldo') ordenarRespaldo(app);
     const panelFiltros = app.querySelector('[aria-label="Filtros de cartera"]');
     if (panelFiltros) {
       const busqueda = crear('label', 'ux-busqueda-cartera');
@@ -202,6 +231,7 @@
     const estabaAbierto = detalleAnterior?.open;
     const focoAnterior = document.activeElement;
     const filtroEnFoco = focoAnterior?.dataset?.filter;
+    const reporteEnFoco = focoAnterior?.id === 'reporte-tipo';
     const inicio = filtroEnFoco === 'q' ? focoAnterior.selectionStart : null;
     const fin = filtroEnFoco === 'q' ? focoAnterior.selectionEnd : null;
     const resultado = anterior.apply(this, args);
@@ -213,6 +243,7 @@
       reemplazo?.focus({preventScroll:true});
       if (filtroEnFoco === 'q' && inicio !== null && fin !== null) reemplazo?.setSelectionRange(inicio, fin);
     }
+    if (reporteEnFoco) document.querySelector('#reporte-tipo')?.focus({preventScroll:true});
     return resultado;
   };
 
