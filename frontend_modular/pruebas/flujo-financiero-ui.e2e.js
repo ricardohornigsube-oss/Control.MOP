@@ -26,6 +26,7 @@ try {
   await proceso.locator('[name="contractAmount"]').fill('1');
   await proceso.locator('[name="contractMonths"]').fill('2');
   await proceso.locator('[name="contractStart"]').fill('2028-01-31');
+  await proceso.locator('[name="endDate"]').fill('2028-01-31');
   await proceso.getByRole('button',{name:'Guardar proceso'}).click();
   await pagina.locator('#dialog').waitFor({state:'hidden'});
   const advertencia = pagina.waitForEvent('dialog').then(async dialogo => { const mensaje = dialogo.message(); await dialogo.accept(); return mensaje; });
@@ -37,10 +38,17 @@ try {
   await proceso.locator('[name="contractAmount"]').fill('2001');
   await proceso.getByRole('button',{name:'Guardar proceso'}).click();
   await pagina.locator('#dialog').waitFor({state:'hidden'});
-  pagina.once('dialog', dialogo => dialogo.accept());
+  const avisoFecha = pagina.waitForEvent('dialog').then(async dialogo => { const mensaje = dialogo.message(); await dialogo.dismiss(); return mensaje; });
+  await pagina.getByRole('button',{name:'Generar cuotas desde contrato'}).click();
+  assert.match(await avisoFecha, /después del término contractual/);
+  assert.equal(await plan.getByRole('button',{name:'Editar cuota'}).count(), 0);
+  const aceptar = dialogo => dialogo.accept();
+  pagina.on('dialog', aceptar);
   await pagina.getByRole('button',{name:'Generar cuotas desde contrato'}).click();
   await plan.getByText('El total de las cuotas coincide con el monto contractual informado.').waitFor();
   assert.equal(await plan.getByRole('button',{name:'Editar cuota'}).count(), 2);
+  pagina.off('dialog', aceptar);
+  await plan.getByText(/1 cuota\(s\) tienen fecha posterior al término contractual informado/).waitFor();
   const primeraCuota = plan.getByRole('row').filter({hasText:'Cuota 1 de 2'});
   await primeraCuota.getByText('2028-01-31', {exact:false}).waitFor();
   await primeraCuota.getByText('$1.001', {exact:true}).waitFor();

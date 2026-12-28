@@ -252,7 +252,7 @@ try {
     const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records');
     for (const r of [
       {id:'qa-cuota-a',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota A',amount:500},
-      {id:'qa-cuota-b',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota B',amount:500},
+      {id:'qa-cuota-b',processId:'QA-PLAN-1',type:'Cuota planificada',detail:'Cuota B',amount:500,date:'2028-02-31'},
       {id:'qa-factura-a',processId:'QA-PLAN-1',type:'Factura',detail:'Factura A',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-extra',processId:'QA-PLAN-1',type:'Factura',detail:'Factura adicional',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-b',processId:'QA-PLAN-1',type:'Factura',detail:'Factura B',installmentId:'qa-cuota-b',amount:1000},
@@ -266,7 +266,8 @@ try {
   });
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   await revisionPlan.getByText(/Cuotas planificadas: 2/).waitFor();
-  await revisionPlan.getByText('2 cuota(s) sin fecha; revisa cuándo corresponde cada pago.').waitFor();
+  await revisionPlan.getByText('1 cuota(s) sin fecha; revisa cuándo corresponde cada pago.').waitFor();
+  await revisionPlan.getByText('1 cuota(s) tienen fecha inválida; corrígelas antes de usar el cronograma.').waitFor();
   await page.getByRole('button', {name:'Revisar datos del contrato'}).click();
   await form.locator('[name="contractAmount"]').fill('2000');
   await form.getByRole('button', {name:'Guardar proceso'}).click();
