@@ -45,8 +45,15 @@ try {
     assert.equal(await form.locator('[name="type"]').inputValue(), tipo);
     await form.locator('[name="detail"]').fill(detalle);
     await form.locator('[name="amount"]').fill(String(monto));
-    await form.locator('[name="installmentId"]').selectOption({index:1});
-    if (origen) await form.locator('[name="sourceId"]').selectOption({index:1});
+    assert.deepEqual(await form.locator('[name="installmentId"] option').allTextContents(), ['Sin cuota asociada','Cuota 1 de 2 · 2028-01-01','Cuota 2 de 2 · 2028-02-01']);
+    await form.locator('[name="installmentId"]').selectOption({label:'Cuota 1 de 2 · 2028-01-01'});
+    const vinculos = form.locator('[aria-label="Vínculos financieros seleccionados"]');
+    await vinculos.getByText(/Cuota seleccionada: Cuota 1 de 2/).waitFor();
+    if (origen) {
+      await vinculos.getByText('Selecciona la factura de origen de esta cuota.').waitFor();
+      await form.locator('[name="sourceId"]').selectOption({index:1});
+      await vinculos.getByText(/Factura de origen: Factura QA/).waitFor();
+    }
     await form.getByRole('button',{name:'Guardar registro'}).click();
     await pagina.locator('#dialog').waitFor({state:'hidden'});
   }
