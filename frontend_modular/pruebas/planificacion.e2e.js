@@ -472,3 +472,4 @@ try {
 } finally {
   await browser.close();
 }
+execFileSync(process.execPath, [fileURLToPath(new URL('./documentos-ux.e2e.js', import.meta.url))], {stdio:'inherit'});

@@ -91,9 +91,13 @@
     'Licitación':['Bases','Validación interna','Validación licitación','Observación licitación','Licitación','Pregunta licitación','Aclaración licitación','Oferta','Evaluación','Adjudicación','Contraparte técnica'],
     'Contrato y operación':['Contrato','Orden de compra','Recepción','Garantía','SLA / KPI','Incidencia','Modificación contractual','Evaluación de proveedor','Recepción final','Cierre contractual','Tarea']
   };
+  const areaPorEtapaDocumento = {'Iniciativa':'Documentos','RFI':'RFI','Licitación':'Licitación','Contrato':'Contrato y operación','Implementación':'Implementación','Cierre':'Documentos'};
   function registrosEtapa(proceso, etapa) {
-    return records.filter(r => r.processId === proceso.id &&
-      (r.recordArea ? r.recordArea === etapa : tiposAnteriores[etapa].includes(r.type)));
+    return records.filter(r => {
+      if (r.processId !== proceso.id) return false;
+      const area = r.recordArea || (r.type === 'Versión documental' ? areaPorEtapaDocumento[r.documentStage] : '');
+      return area ? area === etapa : tiposAnteriores[etapa].includes(r.type);
+    });
   }
   function integrarEtapa(app, proceso) {
     const titulos = {'RFI':'RFI · Consulta al mercado','Licitación':'Licitación · Seguimiento','Contrato y operación':'Contrato, implementación y operación'};
@@ -122,7 +126,7 @@
     const ambiguos = ['Versión documental','Contraparte técnica','Validación interna','Tarea','Evaluación de proveedor'];
     for (const item of lista.children) {
       const registro = filas.find(r => r.id === item.querySelector('[data-act="editrecord"]')?.dataset.id);
-      if (registro && !registro.recordArea && ambiguos.includes(registro.type) && !item.querySelector('.ux-ambito-anterior')) {
+      if (registro && !registro.recordArea && !areaPorEtapaDocumento[registro.documentStage] && ambiguos.includes(registro.type) && !item.querySelector('.ux-ambito-anterior')) {
         item.append(crear('small', 'ux-ambito-anterior', ' · Registro anterior sin etapa explícita; revisar su ubicación.'));
       }
     }
@@ -201,6 +205,26 @@
     tabla.append(cuerpo); contenedor.append(tabla); panel.append(contenedor);
     const plan = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
     if (plan) plan.after(panel);
+  }
+  function documentosImplementacion(app, proceso) {
+    if (app.querySelector('.ux-docs-implementacion')) return;
+    const documentos = records.filter(r => r.processId === proceso.id && r.type === 'Versión documental' &&
+      (r.recordArea ? r.recordArea === 'Implementación' : r.documentStage === 'Implementación'));
+    const panel = crear('section', 'panel ux-docs-implementacion');
+    panel.append(crear('h3', '', 'Documentos de implementación'),
+      crear('p', '', 'Versiones asociadas a esta etapa del proceso. Las descargas y revisiones están en Documentos.'));
+    if (!documentos.length) panel.append(crear('p', '', 'No hay versiones asociadas a implementación.'));
+    const lista = document.createElement('ul');
+    for (const documento of documentos) {
+      const item = document.createElement('li');
+      item.append(document.createTextNode(`${documento.documentType || 'Documento'} · versión ${documento.documentVersion || 'Sin versión'} `));
+      const abrir = crear('button', '', 'Ver registro documental');
+      abrir.type = 'button'; abrir.dataset.act = 'editrecord'; abrir.dataset.id = documento.id;
+      item.append(abrir); lista.append(item);
+    }
+    if (documentos.length) panel.append(lista);
+    const ir = crear('button', '', 'Ir a documentos y versiones');
+    ir.type = 'button'; ir.dataset.act = 'tab'; ir.dataset.tab = 'Documentos'; panel.append(ir); app.append(panel);
   }
   function mejorarTablas() {
     document.querySelectorAll('#app .tablewrap').forEach(contenedor => {
@@ -340,6 +364,7 @@
       if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
     }
     if (p) integrarEtapa(app, p);
+    if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
     if (p && tab === 'Continuidad') {
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Continuidad contractual');
       if (panel) {

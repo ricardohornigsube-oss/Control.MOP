@@ -182,6 +182,15 @@ reverso se ofrecen únicamente pagos con factura de origen válida. Una cuota
 con movimientos vinculados no puede cambiarse de tipo desde el formulario;
 los registros anteriores con referencias inválidas se conservan para revisión.
 
+Las versiones cargadas desde Documentos guardan la etapa seleccionada y su área
+de presentación. Cuando una versión anterior tiene `documentStage` pero no
+`recordArea`, la interfaz utiliza la etapa ya declarada para mostrarla sin
+reescribir el registro. Las revisiones permanecen vinculadas mediante
+`documentRecordId`; una versión con archivo no puede cambiar de tipo ni área
+desde el formulario genérico, y una versión con revisiones no puede cambiar su
+nombre o número desde ese formulario. La verificación de extensión no valida
+el contenido del archivo ni sustituye el análisis de seguridad institucional.
+
 ## Pendiente para integración segura
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento
