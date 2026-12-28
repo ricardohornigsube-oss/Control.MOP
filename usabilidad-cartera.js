@@ -949,6 +949,26 @@
     const tipo = form.elements.type;
     const cuota = form.elements.installmentId;
     const origen = form.elements.sourceId;
+    const contextoFinanciero = crear('div', 'ux-contexto-financiero');
+    contextoFinanciero.setAttribute('aria-label', 'Vínculos financieros seleccionados');
+    contextoFinanciero.setAttribute('aria-live', 'polite');
+    cuota.closest('details')?.append(contextoFinanciero);
+    const actualizarContextoFinanciero = () => {
+      contextoFinanciero.replaceChildren();
+      if (!['Factura','Nota de crédito','Pago','Reverso'].includes(tipo.value)) return;
+      const cuotaActual = records.find(r => r.id === cuota.value && r.processId === selected && r.type === 'Cuota planificada');
+      const origenActual = records.find(r => r.id === origen.value && r.processId === selected && r.installmentId === cuota.value &&
+        (tipo.value === 'Reverso' ? r.type === 'Pago' : ['Pago','Nota de crédito'].includes(tipo.value) && r.type === 'Factura'));
+      const importe = r => r.amount !== '' && r.amount != null && Number.isFinite(Number(r.amount)) ? money(r.amount) : 'monto sin informar';
+      contextoFinanciero.append(crear('strong', '', 'Antes de guardar'));
+      contextoFinanciero.append(crear('p', '', cuotaActual ?
+        `Cuota seleccionada: ${cuotaActual.detail || 'Sin detalle'} · ${cuotaActual.date || 'Sin fecha'} · ${importe(cuotaActual)}.` :
+        'Selecciona una cuota de este proceso.'));
+      if (tipo.value !== 'Factura') contextoFinanciero.append(crear('p', '', origenActual ?
+        `${origenActual.type} de origen: ${origenActual.detail || 'Sin detalle'} · ${importe(origenActual)}.` :
+        `Selecciona ${tipo.value === 'Reverso' ? 'el pago' : 'la factura'} de origen de esta cuota.`));
+      contextoFinanciero.append(crear('small', '', 'Estos datos son informados internamente y no confirman pagos oficiales.'));
+    };
     const actualizarAyudaFinanciera = () => {
       form.querySelectorAll('.ux-dependencia-financiera').forEach(n => n.remove());
       if (!['Factura','Nota de crédito','Pago','Reverso'].includes(tipo.value)) return;
@@ -995,9 +1015,13 @@
     tipo.addEventListener('change', configurar);
     tipo.addEventListener('change', actualizarAyudaFinanciera);
     cuota.addEventListener('change', actualizarAyudaFinanciera);
+    tipo.addEventListener('change', actualizarContextoFinanciero);
+    cuota.addEventListener('change', actualizarContextoFinanciero);
+    origen.addEventListener('change', actualizarContextoFinanciero);
     form.querySelector('[aria-label="Área del registro"]')?.addEventListener('change', configurar);
     configurar();
     actualizarAyudaFinanciera();
+    actualizarContextoFinanciero();
   };
   // La carga inicial puede haber terminado antes de instalar las ayudas.
   if (document.querySelector('#app')?.children.length) mejorarPantalla();

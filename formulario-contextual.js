@@ -27,6 +27,17 @@
     const form = document.querySelector('#recordform');
     if (!form) return;
     const tipo = form.elements.type, cuota = form.elements.installmentId, origen = form.elements.sourceId;
+    // IndexedDB no garantiza el orden cronológico de las cuotas.
+    const cuotaSeleccionada = cuota.value;
+    const cuotasPorId = new Map(records.filter(r => r.processId === selected && r.type === 'Cuota planificada').map(r => [r.id, r]));
+    const opcionesCuota = [...cuota.options].filter(opcion => opcion.value).sort((a,b) => {
+      const primera = cuotasPorId.get(a.value), segunda = cuotasPorId.get(b.value);
+      const fechaA = /^\d{4}-\d{2}-\d{2}$/.test(primera?.date || '') ? primera.date : '9999-99-99';
+      const fechaB = /^\d{4}-\d{2}-\d{2}$/.test(segunda?.date || '') ? segunda.date : '9999-99-99';
+      return fechaA.localeCompare(fechaB) || a.textContent.localeCompare(b.textContent, 'es', {numeric:true});
+    });
+    opcionesCuota.forEach(opcion => cuota.append(opcion));
+    cuota.value = cuotaSeleccionada;
     const detalles = [...form.querySelectorAll('details')];
     const seccion = titulo => detalles.find(d => d.querySelector('summary')?.textContent.trim() === titulo);
     const finanzas = seccion('Cuota y documento financiero');
