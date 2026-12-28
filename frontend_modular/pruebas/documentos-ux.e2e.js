@@ -20,6 +20,8 @@ try {
   await pagina.locator('button[role="tab"][data-tab="Documentos"]').click();
   const panel = pagina.locator('#documentos-locales');
   await panel.getByRole('heading', {name:'Documentos y versiones del expediente'}).waitFor();
+  await pagina.getByText('Esta tabla muestra registros y referencias.', {exact:false}).waitFor();
+  await pagina.getByText('Los archivos locales no se sincronizan', {exact:false}).waitFor();
   const form = panel.locator('.ux-carga-documental form');
   assert.equal(await form.locator('[name="etapa"]').inputValue(), '');
   assert.equal(await form.locator('[name="etapa"]').evaluate(e=>e.required), true);
@@ -73,6 +75,29 @@ try {
   await rfi.getByText('Observación de prueba', {exact:false}).waitFor();
   assert.equal(await licitacion.getByText('Observación de prueba', {exact:false}).count(), 0);
   assert.equal(await pagina.evaluate(() => records.find(r=>r.detail==='Observación de prueba').recordArea), 'RFI');
+  await pagina.locator('button[role="tab"][data-tab="Validaciones"]').click();
+  const revisiones = pagina.locator('.ux-revisiones-documentales');
+  const filaRevision = revisiones.getByRole('row').filter({hasText:'Observación de prueba'});
+  await filaRevision.getByText('Informe RFI · versión 1.0', {exact:true}).waitFor();
+  await filaRevision.getByText('Revisora ficticia · Área técnica', {exact:true}).waitFor();
+  const fechaRevision = await pagina.evaluate(() => records.find(r=>r.detail==='Observación de prueba').date);
+  await filaRevision.getByText(fechaRevision, {exact:true}).waitFor();
+  await pagina.evaluate(async () => {
+    await tx('records','readwrite',s=>s.put({id:'qa-revision-sin-documento',processId:'QA-DOC-1',type:'Validación interna',detail:'Revisión huérfana ficticia',documentRecordId:'qa-ausente'}));
+    await refresh(); render();
+  });
+  const sinVersion = revisiones.getByRole('row').filter({hasText:'Revisión huérfana ficticia'});
+  await sinVersion.getByText('Versión no disponible; revisar', {exact:true}).waitFor();
+  assert.equal(await sinVersion.getByRole('button', {name:/Ver versión/}).count(), 0);
+  await pagina.setViewportSize({width:390,height:844});
+  const verVersion = filaRevision.getByRole('button', {name:'Ver versión: Informe RFI · versión 1.0'});
+  const caja = await verVersion.boundingBox();
+  assert.ok(caja && caja.x >= 0 && caja.x + caja.width <= 390);
+  await verVersion.click();
+  await pagina.waitForFunction(() => document.activeElement?.dataset?.versionId &&
+    records.find(r => r.id === document.activeElement.dataset.versionId)?.documentType === 'Informe RFI');
+  assert.equal(await pagina.locator('button[role="tab"][data-tab="Documentos"]').getAttribute('aria-selected'), 'true');
+  await pagina.setViewportSize({width:1440,height:900});
   await pagina.locator('button[role="tab"][data-tab="RFI"]').click();
   const filaRfi = pagina.locator('#app li').filter({hasText:'Primera versión RFI'});
   await filaRfi.getByRole('button', {name:'Abrir registro'}).click();

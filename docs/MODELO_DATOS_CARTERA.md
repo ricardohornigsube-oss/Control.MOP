@@ -190,6 +190,11 @@ reescribir el registro. Las revisiones permanecen vinculadas mediante
 desde el formulario genérico, y una versión con revisiones no puede cambiar su
 nombre o número desde ese formulario. La verificación de extensión no valida
 el contenido del archivo ni sustituye el análisis de seguridad institucional.
+La sección Validaciones muestra las revisiones que contienen
+`documentRecordId` y enlaza a la versión del mismo proceso cuando está
+disponible. Si falta, muestra una advertencia sin modificar el registro. Estas
+revisiones declaradas se presentan por separado y no sustituyen las
+validaciones internas ni acreditan aprobación oficial.
 
 El selector local de sucesor ofrece procesos del mismo servicio y omite
 candidatos que formarían ciclos. Un vínculo anterior que no cumpla esas
