@@ -113,6 +113,14 @@ try {
   const servicio = page.locator('select[data-filter="serviceKey"]');
   assert.equal(await servicio.locator('option').count(), 3);
   await servicio.selectOption({label: 'Internet QA'});
+  assert.equal(await page.locator('details.advanced').first().evaluate(e => e.open), true);
+  await page.locator('.ux-filtros-activos').getByText('Servicio: Internet QA', {exact:false}).waitFor();
+  await page.locator('select[data-filter="stage"]').focus();
+  await page.locator('select[data-filter="stage"]').selectOption('Idea / necesidad');
+  assert.equal(await page.locator('details.advanced').first().evaluate(e => e.open), true);
+  await page.locator('.ux-filtros-activos').getByText('Etapa: Idea / necesidad', {exact:false}).waitFor();
+  assert.equal(await page.locator('select[data-filter="stage"]').evaluate(e => e === document.activeElement), true);
+  await page.locator('select[data-filter="stage"]').selectOption('');
   await page.getByRole('row').filter({hasText: 'QA-PLAN-1'}).waitFor();
   await page.getByRole('row').filter({hasText: 'QA-PLAN-2'}).waitFor();
   assert.equal(await page.getByRole('row').filter({hasText: 'QA-PLAN-3'}).count(), 0);
@@ -171,6 +179,11 @@ try {
   await actividad.locator('[name="type"]').selectOption('Oferta');
   assert.equal(await actividad.locator('[name="evaluationCriterion"]').isVisible(), true);
   await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  await actividad.locator('[name="type"]').selectOption('Factura');
+  await actividad.getByText('Este proceso aún no tiene cuotas.', {exact:false}).waitFor();
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   await page.evaluate(async () => {
     const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records');
     for (const r of [
@@ -195,6 +208,9 @@ try {
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-factura-a', 'qa-factura-extra']);
   await actividad.locator('[name="type"]').selectOption('Reverso');
+  await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-b');
+  await actividad.getByText('No hay pagos registrados para esta cuota.', {exact:false}).waitFor();
+  await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-pago-a']);
   await actividad.locator('[name="type"]').selectOption('Nota de crédito');
   await actividad.locator('[name="sourceId"]').selectOption('qa-factura-a');

@@ -77,6 +77,19 @@
   function mejorarPantalla() {
     const app = document.querySelector('#app');
     if (!app) return;
+    const panelFiltros = app.querySelector('[aria-label="Filtros de cartera"]');
+    if (panelFiltros) {
+      const nombres = {stage:'Etapa', status:'Estado', unit:'Unidad', year:'Año RFI',
+        tenderYear:'Año licitación', rfiId:'ID RFI', mpId:'ID licitación', serviceKey:'Servicio'};
+      const activos = Object.entries(nombres).filter(([clave]) => String(filters[clave] || '').trim());
+      if (activos.length) {
+        const resumen = crear('p', 'ux-filtros-activos');
+        resumen.setAttribute('role', 'status');
+        resumen.append(crear('strong', '', 'Filtros activos: '));
+        resumen.append(document.createTextNode(activos.map(([clave, titulo]) => `${titulo}: ${filters[clave]}`).join(' · ')));
+        panelFiltros.append(resumen);
+      }
+    }
     if (!selected && view === 'Inicio') {
       const ayuda = app.querySelector('.help-start');
       if (ayuda && processes.length === 0) {
@@ -153,7 +166,20 @@
     }
     mejorarTablas();
   }
-  render = function (...args) { const resultado = anterior.apply(this, args); mejorarPantalla(); return resultado; };
+  render = function (...args) {
+    const detalleAnterior = document.querySelector('#app details.advanced');
+    const estabaAbierto = detalleAnterior?.open;
+    const filtroEnFoco = document.activeElement?.dataset?.filter;
+    const resultado = anterior.apply(this, args);
+    mejorarPantalla();
+    const nuevoDetalle = document.querySelector('#app details.advanced');
+    if (detalleAnterior && nuevoDetalle) nuevoDetalle.open = estabaAbierto;
+    if (filtroEnFoco) {
+      const reemplazo = [...document.querySelectorAll('#app [data-filter]')].find(c => c.dataset.filter === filtroEnFoco);
+      reemplazo?.focus({preventScroll:true});
+    }
+    return resultado;
+  };
 
   document.addEventListener('keydown', evento => {
     const actual = evento.target.closest?.('button[role="tab"]');
@@ -175,6 +201,21 @@
     const form = document.querySelector('#recordform');
     if (!form) return;
     const tipo = form.elements.type;
+    const cuota = form.elements.installmentId;
+    const origen = form.elements.sourceId;
+    const actualizarAyudaFinanciera = () => {
+      form.querySelectorAll('.ux-dependencia-financiera').forEach(n => n.remove());
+      if (!['Factura','Nota de crédito','Pago','Reverso'].includes(tipo.value)) return;
+      const etiquetaCuota = cuota.closest('label');
+      if (cuota.options.length <= 1) {
+        const aviso = crear('small', 'ux-dependencia-financiera', 'Este proceso aún no tiene cuotas. Cancela este registro y usa «Agregar cuota» en Finanzas antes de continuar.');
+        aviso.setAttribute('role', 'status'); etiquetaCuota?.append(aviso);
+      }
+      if (!['Nota de crédito','Pago','Reverso'].includes(tipo.value) || !cuota.value || origen.options.length > 1) return;
+      const nombre = tipo.value === 'Reverso' ? 'pagos' : 'facturas';
+      const aviso = crear('small', 'ux-dependencia-financiera', `No hay ${nombre} registrados para esta cuota. Registra primero el documento de origen.`);
+      aviso.setAttribute('role', 'status'); origen.closest('label')?.append(aviso);
+    };
     const configurar = () => {
       const t = tipo.value;
       const revision = ['Validación RFI','Validación licitación','Observación RFI','Observación licitación','Contraparte técnica'].includes(t);
@@ -204,8 +245,11 @@
       if (e.target.validity?.valid) { e.target.removeAttribute('aria-invalid'); e.target.closest('label')?.querySelector('.ux-error-campo')?.remove(); }
     });
     tipo.addEventListener('change', configurar);
+    tipo.addEventListener('change', actualizarAyudaFinanciera);
+    cuota.addEventListener('change', actualizarAyudaFinanciera);
     form.querySelector('[aria-label="Área del registro"]')?.addEventListener('change', configurar);
     configurar();
+    actualizarAyudaFinanciera();
   };
   // La carga inicial puede haber terminado antes de instalar las ayudas.
   if (document.querySelector('#app')?.children.length) mejorarPantalla();
