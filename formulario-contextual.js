@@ -6,7 +6,7 @@
     'Evaluación de proveedor','Adjudicación','Contrato','Orden de compra','Recepción',
     'Modificación contractual','Hito de implementación','Hito de operación','Observación de implementación',
     'Acuerdo de proyecto','Entregable de proyecto','Tarea','Riesgo','Incidencia','Garantía',
-    'SLA / KPI','Recepción final','Cierre contractual'
+    'SLA / KPI','Recepción final','Cierre contractual','Aprendizaje para renovación'
   ]);
   const grupos = {
     'RFI': ['RFI','Pregunta RFI','Respuesta RFI','Reunión con proveedor','Requerimiento','Validación RFI','Observación RFI','Contraparte técnica','Versión documental','Evidencia','Tarea','Riesgo'],

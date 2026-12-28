@@ -452,6 +452,34 @@
     const ir = crear('button', '', 'Ir a documentos y versiones');
     ir.type = 'button'; ir.dataset.act = 'tab'; ir.dataset.tab = 'Documentos'; panel.append(ir); app.append(panel);
   }
+  function aprendizajesAnteriores(app, proceso) {
+    const servicio = normalizarServicio(proceso.serviceKey);
+    if (!servicio) return;
+    const anteriores = processes.filter(p => p.id !== proceso.id && p.successor === proceso.id &&
+      normalizarServicio(p.serviceKey) === servicio);
+    if (!anteriores.length) return;
+    const panel = crear('section', 'panel ux-aprendizajes-anteriores');
+    panel.setAttribute('aria-label', 'Aprendizajes de procesos anteriores');
+    panel.append(crear('h3', '', 'Antecedentes para esta renovación'),
+      crear('p', '', 'Aprendizajes registrados en expedientes anteriores de este servicio. Consúltalos antes de preparar el RFI; no se copian ni constituyen una aprobación.'));
+    for (const anterior of anteriores) {
+      const lecciones = records.filter(r => r.processId === anterior.id && r.type === 'Aprendizaje para renovación')
+        .sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+      const detalle = crear('details');
+      detalle.append(crear('summary', '', `${anterior.id} · ${anterior.name || 'Sin nombre'} · ${lecciones.length} aprendizaje${lecciones.length === 1 ? '' : 's'}`));
+      if (!lecciones.length) detalle.append(crear('p', '', 'No se han registrado aprendizajes en este expediente.'));
+      else {
+        const lista = crear('ul');
+        for (const leccion of lecciones) lista.append(crear('li', '', `${leccion.date || 'Sin fecha'} · ${leccion.detail || 'Sin detalle'} · ${leccion.responsible || 'Sin responsable'}`));
+        detalle.append(lista);
+      }
+      const abrir = crear('button', '', 'Abrir libro del proceso anterior');
+      abrir.type = 'button'; abrir.setAttribute('aria-label', `Abrir libro del proceso anterior ${anterior.id}`);
+      abrir.addEventListener('click', () => { vistaOrigen = view; selected = anterior.id; tab = 'Libro de implementación'; render(); document.querySelector('#main')?.focus(); });
+      detalle.append(abrir); panel.append(detalle);
+    }
+    app.append(panel);
+  }
   function revisionesDocumentales(app, proceso) {
     if (app.querySelector('.ux-revisiones-documentales')) return;
     const revisiones = records.filter(r => r.processId === proceso.id && r.documentRecordId);
@@ -930,6 +958,7 @@
     if (p && tab === 'Cronograma') integrarCronograma(app, p);
     if (p) integrarEtapa(app, p);
     if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
+    if (p && (tab === 'RFI' || tab === 'Continuidad')) aprendizajesAnteriores(app, p);
     if (p && tab === 'Continuidad') {
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Continuidad contractual');
       if (panel) {
