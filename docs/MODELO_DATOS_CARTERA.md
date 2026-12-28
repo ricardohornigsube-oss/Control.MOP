@@ -159,6 +159,24 @@ Una revisión de la versión anterior no se transfiere a una nueva versión.
 | Factura, pago, nota y reverso | eventos separados | La fecha y el origen deben comprobarse; «facturado» no implica «pagado». |
 | `successor` local | vínculo de continuidad | Invertir a `predecesora_id` solo después de validar sentido y servicio. |
 
+## Área explícita en la vista local
+
+Los registros nuevos creados en el formulario contextual incluyen `recordArea`,
+que guarda el área elegida para presentarlos en su etapa dentro del mismo
+proceso. Las validaciones RFI y de licitación creadas desde la vista de
+validaciones se asocian a su etapa correspondiente. La bitácora y los
+documentos siguen siendo vistas transversales; no se generan copias del registro.
+
+Los registros anteriores sin `recordArea` se conservan sin clasificación
+automática y se muestran con las reglas previas. Los tipos compartidos pueden
+aparecer en más de una vista y se señalan para revisión. Editar un registro
+anterior sin cambiar su área no lo clasifica automáticamente.
+
+La vista financiera muestra movimientos del proceso con referencias a cuota y
+documento de origen cuando existen. Los vínculos ausentes se indican para
+revisión. Estas relaciones y etiquetas son locales, no sustituyen un contrato
+formal, una conciliación oficial, autenticación ni permisos institucionales.
+
 ## Pendiente para integración segura
 
 1. Acordar con el MOP identificadores estables, cardinalidades y tratamiento

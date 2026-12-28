@@ -1,4 +1,4 @@
-/* Presentación contextual: no cambia los datos ni las reglas de guardado. */
+/* Presentación contextual y registro explícito del área elegida. */
 (() => {
   const grupos = {
     'RFI': ['RFI','Pregunta RFI','Respuesta RFI','Reunión con proveedor','Requerimiento','Validación RFI','Observación RFI','Contraparte técnica','Versión documental','Evidencia','Tarea','Riesgo'],
@@ -26,7 +26,8 @@
     if (!finanzas || !responsables || !adicionales) return;
     const visible = (elemento, mostrar) => { if (elemento) { elemento.hidden = !mostrar; elemento.style.display = mostrar ? '' : 'none'; } };
     const campo = (nombre, mostrar) => visible(form.elements[nombre]?.closest('label'), mostrar);
-    const categoriaInicial = contexto[tab] || (registro.type && Object.keys(grupos).find(k => grupos[k].includes(registro.type))) || '';
+    const categoriaInicial = (registro.id && grupos[registro.recordArea] && registro.recordArea) ||
+      contexto[tab] || (registro.type && Object.keys(grupos).find(k => grupos[k].includes(registro.type))) || '';
     const selector = document.createElement('label');
     selector.textContent = 'Área del registro *';
     const area = document.createElement('select');
@@ -37,6 +38,20 @@
     area.value = categoriaInicial;
     selector.append(area);
     tipo.closest('label').before(selector);
+    let asignacionExplicita = !registro.id || Boolean(registro.recordArea);
+    if (!asignacionExplicita) {
+      const aviso = document.createElement('small');
+      aviso.textContent = 'Registro anterior sin área guardada. Cambia el área si deseas asignarla; si no, se conservará sin definir.';
+      selector.append(aviso);
+    }
+    const ambito = document.createElement('input');
+    ambito.type = 'hidden'; ambito.name = 'recordArea';
+    form.append(ambito);
+    const actualizarAmbito = () => {
+      const porTipo = {'Validación RFI':'RFI','Observación RFI':'RFI',
+        'Validación licitación':'Licitación','Observación licitación':'Licitación'};
+      ambito.value = asignacionExplicita ? (area.value === 'Validaciones' ? (porTipo[tipo.value] || area.value) : area.value) : '';
+    };
     const instrucciones = form.previousElementSibling;
     if (instrucciones) instrucciones.textContent = 'Selecciona el área y el tipo de actividad. Solo se mostrarán los campos correspondientes. Los adjuntos quedan en este navegador.';
 
@@ -77,8 +92,8 @@
       tipo.value = actual;
       actualizarCampos();
     }
-    area.addEventListener('change', () => actualizarTipos(false));
-    tipo.addEventListener('change', actualizarCampos);
+    area.addEventListener('change', () => { asignacionExplicita = true; actualizarTipos(false); actualizarAmbito(); });
+    tipo.addEventListener('change', () => { actualizarCampos(); actualizarAmbito(); });
     cuota.addEventListener('change', actualizarOrigen);
     form.addEventListener('invalid', e => { const panel = e.target.closest('details'); if (panel) panel.open = true; }, true);
     // Control complementario por documento: sumar pagos netos y notas de crédito
@@ -124,5 +139,6 @@
       }
     }, true);
     actualizarTipos(true);
+    actualizarAmbito();
   };
 })();

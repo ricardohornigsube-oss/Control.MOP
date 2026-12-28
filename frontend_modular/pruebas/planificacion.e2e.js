@@ -159,6 +159,7 @@ try {
       {id: 'factura-2', processId: 'QA-PLAN-2', type: 'Factura', amount: 3000},
       {id: 'pago-2', processId: 'QA-PLAN-2', type: 'Pago', amount: 1200},
       {id: 'factura-3', processId: 'QA-PLAN-3', type: 'Factura', amount: 9000},
+      {id:'qa-tarea-otro', processId:'QA-PLAN-2', type:'Tarea', recordArea:'RFI', detail:'Tarea de otro proceso'},
     ]) almacen.put(registro);
     await new Promise((resolve, reject) => {
       operacion.oncomplete = resolve;
@@ -191,13 +192,46 @@ try {
   await actividad.locator('[name="recordStatus"]').selectOption('Aprobado');
   await actividad.getByRole('button', {name:'Guardar registro'}).click();
   await page.locator('#dialog').waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(() => records.some(r => r.processId === 'QA-PLAN-1' && r.type === 'Validación RFI' && r.responsible === 'Persona QA')), true);
+  assert.equal(await page.evaluate(() => records.some(r => r.processId === 'QA-PLAN-1' && r.type === 'Validación RFI' && r.responsible === 'Persona QA' && r.recordArea === 'RFI')), true);
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  await actividad.locator('[name="type"]').selectOption('Tarea');
+  await actividad.locator('[name="detail"]').fill('Seguimiento exclusivo RFI');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  await page.getByText('Seguimiento exclusivo RFI', {exact:false}).waitFor();
+  assert.equal(await page.getByText('Tarea de otro proceso', {exact:false}).count(), 0);
   await page.locator('button[role="tab"][data-tab="Licitación"]').click();
   await page.locator('#app button[data-act="addrecord"]').first().click();
   assert.equal(await actividad.locator('[name="type"] option[value="Pago"]').count(), 0);
   await actividad.locator('[name="type"]').selectOption('Oferta');
   assert.equal(await actividad.locator('[name="evaluationCriterion"]').isVisible(), true);
   await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await page.locator('#app button[data-act="addrecord"]').first().click();
+  await actividad.locator('[name="type"]').selectOption('Tarea');
+  await actividad.locator('[name="detail"]').fill('Seguimiento exclusivo licitación');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  await page.getByText('Seguimiento exclusivo licitación', {exact:false}).waitFor();
+  assert.equal(await page.getByText('Seguimiento exclusivo RFI', {exact:false}).count(), 0);
+  await page.locator('button[role="tab"][data-tab="RFI"]').click();
+  await page.getByText('Seguimiento exclusivo RFI', {exact:false}).waitFor();
+  assert.equal(await page.getByText('Seguimiento exclusivo licitación', {exact:false}).count(), 0);
+  await page.locator('button[role="tab"][data-tab="Resumen"]').click();
+  await page.locator('.guided-card[data-tab="RFI"]').getByText('2 registros', {exact:true}).waitFor();
+  await page.locator('.guided-card[data-tab="Licitación"]').getByText('1 registro', {exact:true}).waitFor();
+  await page.evaluate(() => recordForm(records.find(r => r.detail === 'Seguimiento exclusivo licitación')));
+  assert.equal(await actividad.locator('[aria-label="Área del registro"]').inputValue(), 'Licitación');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await page.evaluate(async () => {
+    await tx('records','readwrite',s=>s.put({id:'qa-registro-anterior',processId:'QA-PLAN-1',type:'RFI',detail:'Antecedente anterior'}));
+    await refresh(); render();
+    recordForm(records.find(r=>r.id==='qa-registro-anterior'));
+  });
+  await actividad.getByText('Registro anterior sin área guardada.', {exact:false}).waitFor();
+  await actividad.locator('[name="detail"]').fill('Antecedente anterior actualizado');
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => records.find(r=>r.id==='qa-registro-anterior').recordArea || ''), '');
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   await page.locator('#app button[data-act="addrecord"]').first().click();
   await actividad.locator('[name="type"]').selectOption('Factura');
@@ -218,6 +252,15 @@ try {
   });
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
+  const movimientos = page.locator('.ux-movimientos-financieros');
+  assert.doesNotMatch(await movimientos.innerText(), /3\.000/);
+  await movimientos.getByText('Factura · Factura A', {exact:true}).first().waitFor();
+  const pagoConCuota = movimientos.getByRole('row').filter({hasText:'Pago A'});
+  await pagoConCuota.getByText('Cuota A', {exact:true}).waitFor();
+  await pagoConCuota.getByText('Factura · Factura A', {exact:true}).waitFor();
+  await pagoConCuota.getByRole('button', {name:'Ver / editar movimiento'}).click();
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Pago');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   await page.getByRole('button', {name:'Revisar datos del contrato'}).click();
   assert.equal(await form.locator('[name="contractAmount"]').isVisible(), true);
   await form.getByRole('button', {name:'Cancelar'}).click();
@@ -298,6 +341,12 @@ try {
   await page.locator('button[role="tab"][data-tab="Finanzas"]').click();
   assert.equal(await page.locator('.ux-tabla-ayuda').first().isVisible(), true);
   assert.equal(await page.locator('.tablewrap[role="region"][tabindex="0"]').count() > 0, true);
+  const botonPagoMovil = page.locator('.ux-movimientos-financieros').getByRole('row').filter({hasText:'Pago A'}).getByRole('button', {name:'Ver / editar movimiento'});
+  const cajaPagoMovil = await botonPagoMovil.boundingBox();
+  assert.ok(cajaPagoMovil && cajaPagoMovil.x >= 0 && cajaPagoMovil.x + cajaPagoMovil.width <= 390);
+  await botonPagoMovil.click();
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Pago');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   await page.locator('button[data-act="back"]').first().click();
   const buscarMovil = page.getByRole('searchbox', {name:'Buscar proceso o responsable'});
   await buscarMovil.fill('QA-PLAN-2');
@@ -379,6 +428,7 @@ try {
   const copia = JSON.parse(contenido.toString('utf8'));
   assert.equal(copia.processes.length, 1);
   assert.equal(copia.records.length, 1);
+  assert.equal(copia.records[0].recordArea, 'RFI');
   assert.match(copia.records[0].recordAttachment, /ejemplo\.pdf/);
   const destino = await browser.newContext({viewport:{width:1440,height:900}});
   const segundaPagina = await destino.newPage();
@@ -391,6 +441,7 @@ try {
   assert.match(await confirmacion, /reemplazarán/);
   await segundaPagina.waitForFunction(() => processes.some(p=>p.id==='QA-RESP-1') && records.some(r=>r.detail==='RFI ficticio con adjunto'));
   assert.equal(await segundaPagina.evaluate(() => records[0].recordAttachment), copia.records[0].recordAttachment);
+  assert.equal(await segundaPagina.evaluate(() => records[0].recordArea), 'RFI');
   await origen.close(); await destino.close();
   console.log('Planificación, edición y advertencia de similares validadas con datos ficticios.');
 } finally {

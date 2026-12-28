@@ -86,6 +86,104 @@
     d.setUTCDate(d.getUTCDate() - dias);
     return d.toLocaleDateString('es-CL', {day:'2-digit', month:'2-digit', year:'numeric', timeZone:'UTC'});
   };
+  const tiposAnteriores = {
+    RFI:['RFI','Pregunta RFI','Respuesta RFI','Reunión con proveedor','Requerimiento','Validación RFI','Observación RFI','Versión documental','Contraparte técnica'],
+    'Licitación':['Bases','Validación interna','Validación licitación','Observación licitación','Licitación','Pregunta licitación','Aclaración licitación','Oferta','Evaluación','Adjudicación','Contraparte técnica'],
+    'Contrato y operación':['Contrato','Orden de compra','Recepción','Garantía','SLA / KPI','Incidencia','Modificación contractual','Evaluación de proveedor','Recepción final','Cierre contractual','Tarea']
+  };
+  function registrosEtapa(proceso, etapa) {
+    return records.filter(r => r.processId === proceso.id &&
+      (r.recordArea ? r.recordArea === etapa : tiposAnteriores[etapa].includes(r.type)));
+  }
+  function integrarEtapa(app, proceso) {
+    const titulos = {'RFI':'RFI · Consulta al mercado','Licitación':'Licitación · Seguimiento','Contrato y operación':'Contrato, implementación y operación'};
+    const titulo = titulos[tab];
+    if (!titulo) return;
+    const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === titulo);
+    const lista = panel?.querySelector(':scope > ul');
+    if (!lista) return;
+    const filas = registrosEtapa(proceso, tab);
+    const ids = new Set(filas.map(r => r.id));
+    for (const item of [...lista.children]) {
+      const id = item.querySelector('[data-act="editrecord"]')?.dataset.id;
+      if (id && !ids.has(id)) item.remove();
+    }
+    const presentes = new Set([...lista.querySelectorAll('[data-act="editrecord"]')].map(b => b.dataset.id));
+    if (filas.length) for (const item of [...lista.children]) if (!item.querySelector('[data-act="editrecord"]')) item.remove();
+    for (const registro of filas) {
+      if (presentes.has(registro.id)) continue;
+      const item = crear('li');
+      item.append(document.createTextNode(`${registro.type} · ${registro.detail || 'Sin detalle'} · ${registro.date || 'Sin fecha'} `));
+      const boton = crear('button', '', 'Abrir registro');
+      boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = registro.id;
+      item.append(boton); lista.append(item);
+    }
+    if (!filas.length && !lista.children.length) lista.append(crear('li', '', 'Aún no hay registros para esta etapa.'));
+    const ambiguos = ['Versión documental','Contraparte técnica','Validación interna','Tarea','Evaluación de proveedor'];
+    for (const item of lista.children) {
+      const registro = filas.find(r => r.id === item.querySelector('[data-act="editrecord"]')?.dataset.id);
+      if (registro && !registro.recordArea && ambiguos.includes(registro.type) && !item.querySelector('.ux-ambito-anterior')) {
+        item.append(crear('small', 'ux-ambito-anterior', ' · Registro anterior sin etapa explícita; revisar su ubicación.'));
+      }
+    }
+    if (tab === 'Contrato y operación' && !panel.querySelector('.ux-ir-libro')) {
+      const boton = crear('button', 'ux-ir-libro', 'Ver libro de implementación');
+      boton.type = 'button'; boton.dataset.act = 'tab'; boton.dataset.tab = 'Libro de implementación'; panel.append(boton);
+    }
+  }
+  function actualizarConteos(app, proceso) {
+    const contados = {
+      RFI:registrosEtapa(proceso, 'RFI').length,
+      'Licitación':registrosEtapa(proceso, 'Licitación').length,
+      'Contrato y operación':registrosEtapa(proceso, 'Contrato y operación').length,
+      Finanzas:records.filter(r => r.processId === proceso.id && ['Cuota planificada','Factura','Nota de crédito','Pago','Reverso','Costo único','Costo recurrente'].includes(r.type)).length,
+      Continuidad:records.filter(r => r.processId === proceso.id && r.type === 'Aprendizaje para renovación').length
+    };
+    for (const tarjeta of app.querySelectorAll('.guided-card')) {
+      const etapa = tarjeta.dataset.tab;
+      if (!Object.hasOwn(contados, etapa)) continue;
+      const etiquetas = tarjeta.querySelectorAll('small');
+      const ultimo = etiquetas[etiquetas.length - 1];
+      const n = contados[etapa];
+      if (ultimo) ultimo.textContent = etapa === 'Continuidad' ? `${n} aprendizaje${n === 1 ? '' : 's'}` :
+        `${n} registro${n === 1 ? '' : 's'}${etapa === 'Contrato y operación' ? ' contractual' + (n === 1 ? '' : 'es') : ''}`;
+    }
+  }
+  function movimientosFinancieros(app, proceso) {
+    if (app.querySelector('.ux-movimientos-financieros')) return;
+    const tipos = ['Factura','Nota de crédito','Pago','Reverso'];
+    const movimientos = records.filter(r => r.processId === proceso.id && tipos.includes(r.type))
+      .sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+    const panel = crear('section', 'panel ux-movimientos-financieros');
+    panel.append(crear('h3', '', 'Movimientos financieros del proceso'),
+      crear('p', '', 'Cada movimiento conserva su cuota y documento de origen. Abre un registro para revisar sus antecedentes.'));
+    const contenedor = crear('div', 'tablewrap');
+    const tabla = crear('table'), cabecera = document.createElement('thead'), tr = document.createElement('tr');
+    const nombres = ['Fecha','Tipo','Cuota','Origen','Monto','Acción'];
+    nombres.forEach(nombre => tr.append(crear('th', '', nombre)));
+    cabecera.append(tr); tabla.append(cabecera);
+    const cuerpo = document.createElement('tbody');
+    if (!movimientos.length) {
+      const fila = document.createElement('tr'), celda = crear('td', '', 'Aún no hay facturas, notas de crédito, pagos o reversos registrados.');
+      celda.colSpan = nombres.length; fila.append(celda); cuerpo.append(fila);
+    }
+    for (const r of movimientos) {
+      const fila = document.createElement('tr');
+      const cuota = records.find(x => x.processId === proceso.id && x.id === r.installmentId && x.type === 'Cuota planificada');
+      const origen = records.find(x => x.processId === proceso.id && x.id === r.sourceId);
+      const descripcion = [r.date || 'Sin fecha', `${r.type} · ${r.detail || 'Sin detalle'}`,
+        cuota ? cuota.detail || 'Cuota sin detalle' : 'Sin cuota; revisar',
+        origen ? `${origen.type} · ${origen.detail || 'Sin detalle'}` : r.sourceId ? 'Origen no encontrado; revisar' : r.type === 'Factura' ? 'No corresponde' : 'Sin origen; revisar',
+        money(r.amount)];
+      descripcion.forEach(valor => fila.append(crear('td', '', valor)));
+      const accion = document.createElement('td'), boton = crear('button', '', 'Ver / editar movimiento');
+      boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = r.id;
+      accion.append(boton); fila.append(accion); cuerpo.append(fila);
+    }
+    tabla.append(cuerpo); contenedor.append(tabla); panel.append(contenedor);
+    const plan = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
+    if (plan) plan.after(panel);
+  }
   function mejorarTablas() {
     document.querySelectorAll('#app .tablewrap').forEach(contenedor => {
       if (!contenedor.querySelector('table')) return;
@@ -99,7 +197,10 @@
       const reporteMovil = !selected && view === 'Reportes' && !sinDatos &&
         encabezados.join('|') === 'Servicio|ID proceso|Proceso|Etapa|Responsable|ID RFI|ID licitación|Término|Facturado neto|Pagado neto|Saldo facturado|Expediente' &&
         [...filas].every(fila => fila.cells.length === encabezados.length);
-      const adaptable = carteraMovil || reporteMovil;
+      const movimientosMovil = !!selected && view !== 'Reportes' && tab === 'Finanzas' && !sinDatos &&
+        !!contenedor.closest('.ux-movimientos-financieros') &&
+        encabezados.join('|') === 'Fecha|Tipo|Cuota|Origen|Monto|Acción';
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -191,6 +292,7 @@
         panel.after(bloque);
       }
       compactarPlanificacion(app, p);
+      actualizarConteos(app, p);
       const tipos = records.filter(r => r.processId === p.id).map(r => r.type);
       const tarjetas = [...app.querySelectorAll('section.cards .card')];
       const faltantes = [
@@ -204,6 +306,7 @@
       }
     }
     if (p && tab === 'Finanzas') {
+      movimientosFinancieros(app, p);
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Plan de pagos por cuota');
       if (panel) {
         const guia = crear('div', 'ux-guia');
@@ -218,6 +321,7 @@
       const aviso = resumen?.querySelector('.notice');
       if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
     }
+    if (p) integrarEtapa(app, p);
     if (p && tab === 'Continuidad') {
       const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Continuidad contractual');
       if (panel) {
