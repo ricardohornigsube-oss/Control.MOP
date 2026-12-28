@@ -7,6 +7,18 @@
     if (texto) nodo.textContent = texto;
     return nodo;
   };
+  const generarPlanOriginal = generatePlan;
+  generatePlan = async function () {
+    const proceso = processes.find(item => item.id === selected);
+    const total = Number(proceso?.contractAmount);
+    const meses = Number(proceso?.contractMonths);
+    if (proceso?.contractStart && Number.isSafeInteger(total) && total > 0 &&
+        Number.isInteger(meses) && meses > 0 && meses <= 240 && total < meses) {
+      alert('No se pueden generar cuotas con valor cero. Revisa el monto contractual o la duración en meses.');
+      return;
+    }
+    return generarPlanOriginal();
+  };
   function botonEditar(proceso, nombreCampo, texto) {
     const boton = crear('button', '', texto);
     boton.type = 'button';
@@ -377,6 +389,8 @@
     }
     const sinFecha = cuotas.filter(c => !c.date).length;
     if (sinFecha) lista.append(crear('li', '', `${sinFecha} cuota(s) sin fecha; revisa cuándo corresponde cada pago.`));
+    const cuotasEnCero = cuotas.filter(c => montoValido(c.amount) && Number(c.amount) === 0).length;
+    if (cuotasEnCero) lista.append(crear('li', '', `${cuotasEnCero} cuota(s) tienen monto cero; verifica si corresponde antes de continuar.`));
     seccion.append(lista, crear('p', 'ux-nota', 'Comparación orientativa de registros internos; no confirma presupuesto disponible ni pagos efectuados.'));
     panel.append(seccion);
   }
