@@ -170,12 +170,30 @@
     for (const r of movimientos) {
       const fila = document.createElement('tr');
       const cuota = records.find(x => x.processId === proceso.id && x.id === r.installmentId && x.type === 'Cuota planificada');
-      const origen = records.find(x => x.processId === proceso.id && x.id === r.sourceId);
-      const descripcion = [r.date || 'Sin fecha', `${r.type} · ${r.detail || 'Sin detalle'}`,
-        cuota ? cuota.detail || 'Cuota sin detalle' : 'Sin cuota; revisar',
-        origen ? `${origen.type} · ${origen.detail || 'Sin detalle'}` : r.sourceId ? 'Origen no encontrado; revisar' : r.type === 'Factura' ? 'No corresponde' : 'Sin origen; revisar',
-        money(r.amount)];
-      descripcion.forEach(valor => fila.append(crear('td', '', valor)));
+      const esperado = r.type === 'Reverso' ? 'Pago' : ['Pago','Nota de crédito'].includes(r.type) ? 'Factura' : '';
+      const origen = esperado && cuota && records.find(x => x.processId === proceso.id && x.id === r.sourceId &&
+        x.id !== r.id && x.type === esperado && x.installmentId === r.installmentId);
+      fila.append(crear('td', '', r.date || 'Sin fecha'), crear('td', '', `${r.type} · ${r.detail || 'Sin detalle'}`));
+      const celdaCuota = document.createElement('td');
+      celdaCuota.append(crear('span', '', cuota ? cuota.detail || 'Cuota sin detalle' : 'Sin cuota válida; revisar'));
+      if (cuota) {
+        const boton = crear('button', 'ux-relacion', 'Ver cuota');
+        boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = cuota.id;
+        boton.setAttribute('aria-label', `Ver cuota: ${cuota.detail || 'sin detalle'}`);
+        celdaCuota.append(boton);
+      }
+      const celdaOrigen = document.createElement('td');
+      const descripcionOrigen = origen ? `${origen.type} · ${origen.detail || 'Sin detalle'}` :
+        r.type === 'Factura' ? (r.sourceId ? 'Origen inesperado; revisar' : 'No corresponde') :
+          r.sourceId ? 'Origen no válido para este proceso y cuota; revisar' : 'Sin origen; revisar';
+      celdaOrigen.append(crear('span', '', descripcionOrigen));
+      if (origen) {
+        const boton = crear('button', 'ux-relacion', `Ver ${origen.type.toLocaleLowerCase('es')} de origen`);
+        boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = origen.id;
+        boton.setAttribute('aria-label', `Ver ${origen.type.toLocaleLowerCase('es')} de origen: ${origen.detail || 'sin detalle'}`);
+        celdaOrigen.append(boton);
+      }
+      fila.append(celdaCuota, celdaOrigen, crear('td', '', money(r.amount)));
       const accion = document.createElement('td'), boton = crear('button', '', 'Ver / editar movimiento');
       boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = r.id;
       accion.append(boton); fila.append(accion); cuerpo.append(fila);
@@ -401,8 +419,10 @@
         aviso.setAttribute('role', 'status'); etiquetaCuota?.append(aviso);
       }
       if (!['Nota de crédito','Pago','Reverso'].includes(tipo.value) || !cuota.value || origen.options.length > 1) return;
-      const nombre = tipo.value === 'Reverso' ? 'pagos' : 'facturas';
-      const aviso = crear('small', 'ux-dependencia-financiera', `No hay ${nombre} registrados para esta cuota. Registra primero el documento de origen.`);
+      const textoAviso = tipo.value === 'Reverso' ?
+        'No hay pagos con factura de origen válida para esta cuota. Registra o corrige primero el pago.' :
+        'No hay facturas registradas para esta cuota. Registra primero el documento de origen.';
+      const aviso = crear('small', 'ux-dependencia-financiera', textoAviso);
       aviso.setAttribute('role', 'status'); origen.closest('label')?.append(aviso);
     };
     const configurar = () => {
