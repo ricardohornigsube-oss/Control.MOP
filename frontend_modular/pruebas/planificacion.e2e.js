@@ -256,6 +256,7 @@ try {
       {id:'qa-factura-a',processId:'QA-PLAN-1',type:'Factura',detail:'Factura A',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-extra',processId:'QA-PLAN-1',type:'Factura',detail:'Factura adicional',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-b',processId:'QA-PLAN-1',type:'Factura',detail:'Factura B',installmentId:'qa-cuota-b',amount:1000},
+      {id:'qa-factura-origen-incorrecto',processId:'QA-PLAN-1',type:'Factura',detail:'Factura con referencia anterior',installmentId:'qa-cuota-b',sourceId:'qa-factura-b',amount:100},
       {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',sourceId:'qa-factura-a',amount:100},
       {id:'qa-origen-cuota-invalido',processId:'QA-PLAN-1',type:'Pago',detail:'Referencia de otra cuota',installmentId:'qa-cuota-a',sourceId:'qa-factura-b',amount:10},
       {id:'qa-origen-proceso-invalido',processId:'QA-PLAN-1',type:'Pago',detail:'Referencia de otro proceso',installmentId:'qa-cuota-a',sourceId:'factura-2',amount:10}
@@ -279,12 +280,24 @@ try {
   await page.getByText('Cómo seguir los pagos', {exact:true}).waitFor();
   const movimientos = page.locator('.ux-movimientos-financieros');
   const relaciones = movimientos.locator('[aria-label="Relaciones financieras por revisar"]');
-  await relaciones.getByText('4 movimientos con relaciones por revisar', {exact:true}).waitFor();
+  await relaciones.getByText('5 movimientos con relaciones por revisar', {exact:true}).waitFor();
   await relaciones.getByText(/Referencia de otra cuota: Falta una factura de origen válida/).waitFor();
   assert.equal(await relaciones.getByText('Factura B', {exact:false}).count(), 0);
   await relaciones.getByRole('button', {name:'Revisar movimiento: Referencia de otra cuota'}).click();
   assert.equal(await actividad.locator('[name="detail"]').inputValue(), 'Referencia de otra cuota');
   await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await relaciones.getByRole('button', {name:'Revisar movimiento: Factura con referencia anterior'}).click();
+  const quitarOrigen = actividad.getByLabel('Quitar la referencia de origen no aplicable a esta factura');
+  assert.equal(await quitarOrigen.isChecked(), false);
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => records.find(r=>r.id==='qa-factura-origen-incorrecto').sourceId), 'qa-factura-b');
+  await relaciones.getByRole('button', {name:'Revisar movimiento: Factura con referencia anterior'}).click();
+  await quitarOrigen.check();
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => records.find(r=>r.id==='qa-factura-origen-incorrecto').sourceId), '');
+  await relaciones.getByText('4 movimientos con relaciones por revisar', {exact:true}).waitFor();
   assert.doesNotMatch(await movimientos.innerText(), /3\.000/);
   await movimientos.getByText('Factura · Factura A', {exact:true}).first().waitFor();
   const pagoConCuota = movimientos.getByRole('row').filter({hasText:'Pago A'});

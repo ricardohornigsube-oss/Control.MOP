@@ -33,6 +33,24 @@
     const responsables = seccion('Responsables y revisión');
     const adicionales = seccion('Evaluación y versión documental');
     if (!finanzas || !responsables || !adicionales) return;
+    // Una factura antigua puede traer una referencia ajena a su tipo. No la
+    // descartamos al abrir el formulario: solo se elimina por decisión explícita.
+    if (registro.id && registro.type === 'Factura' && registro.sourceId) {
+      if (![...origen.options].some(opcion => opcion.value === registro.sourceId)) {
+        origen.add(new Option('Referencia anterior que requiere revisión', registro.sourceId));
+      }
+      origen.value = registro.sourceId;
+      const correccion = document.createElement('label');
+      correccion.className = 'ux-revisar-origen-factura';
+      const quitar = document.createElement('input');
+      quitar.type = 'checkbox';
+      correccion.append(quitar, document.createTextNode(' Quitar la referencia de origen no aplicable a esta factura'));
+      const nota = document.createElement('small');
+      nota.textContent = 'Esta factura conserva una referencia anterior. Márcala solo si deseas quitarla al guardar; no elimina el documento relacionado.';
+      correccion.append(nota);
+      finanzas.append(correccion);
+      quitar.addEventListener('change', () => { origen.value = quitar.checked ? '' : registro.sourceId; });
+    }
     const visible = (elemento, mostrar) => { if (elemento) { elemento.hidden = !mostrar; elemento.style.display = mostrar ? '' : 'none'; } };
     const campo = (nombre, mostrar) => visible(form.elements[nombre]?.closest('label'), mostrar);
     const areasConcretas = ['RFI','Licitación','Contrato y operación','Finanzas','Implementación'];
