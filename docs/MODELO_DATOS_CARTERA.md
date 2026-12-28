@@ -176,6 +176,11 @@ La vista financiera muestra movimientos del proceso con referencias a cuota y
 documento de origen cuando existen. Los vínculos ausentes se indican para
 revisión. Estas relaciones y etiquetas son locales, no sustituyen un contrato
 formal, una conciliación oficial, autenticación ni permisos institucionales.
+Los accesos directos a la cuota y al origen se muestran solo si corresponden al
+mismo proceso y cuota y el documento tiene el tipo esperado. Para registrar un
+reverso se ofrecen únicamente pagos con factura de origen válida. Una cuota
+con movimientos vinculados no puede cambiarse de tipo desde el formulario;
+los registros anteriores con referencias inválidas se conservan para revisión.
 
 ## Pendiente para integración segura
 

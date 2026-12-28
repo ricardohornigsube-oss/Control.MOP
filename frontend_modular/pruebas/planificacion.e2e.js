@@ -245,7 +245,9 @@ try {
       {id:'qa-factura-a',processId:'QA-PLAN-1',type:'Factura',detail:'Factura A',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-extra',processId:'QA-PLAN-1',type:'Factura',detail:'Factura adicional',installmentId:'qa-cuota-a',amount:1000},
       {id:'qa-factura-b',processId:'QA-PLAN-1',type:'Factura',detail:'Factura B',installmentId:'qa-cuota-b',amount:1000},
-      {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',sourceId:'qa-factura-a',amount:100}
+      {id:'qa-pago-a',processId:'QA-PLAN-1',type:'Pago',detail:'Pago A',installmentId:'qa-cuota-a',sourceId:'qa-factura-a',amount:100},
+      {id:'qa-origen-cuota-invalido',processId:'QA-PLAN-1',type:'Pago',detail:'Referencia de otra cuota',installmentId:'qa-cuota-a',sourceId:'qa-factura-b',amount:10},
+      {id:'qa-origen-proceso-invalido',processId:'QA-PLAN-1',type:'Pago',detail:'Referencia de otro proceso',installmentId:'qa-cuota-a',sourceId:'factura-2',amount:10}
     ]) store.put(r);
     await new Promise((resolve,reject) => {tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
     await refresh(); render();
@@ -258,6 +260,23 @@ try {
   const pagoConCuota = movimientos.getByRole('row').filter({hasText:'Pago A'});
   await pagoConCuota.getByText('Cuota A', {exact:true}).waitFor();
   await pagoConCuota.getByText('Factura · Factura A', {exact:true}).waitFor();
+  await pagoConCuota.getByRole('button', {name:'Ver cuota: Cuota A'}).click();
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Cuota planificada');
+  await actividad.locator('[aria-label="Área del registro"]').selectOption('RFI');
+  await actividad.locator('[name="type"]').selectOption('RFI');
+  const avisoCuota = page.waitForEvent('dialog', {timeout:5000}).then(async d=>{const mensaje=d.message();await d.accept();return mensaje});
+  await actividad.getByRole('button', {name:'Guardar registro'}).click();
+  assert.match(await avisoCuota, /cuota tiene movimientos vinculados/i);
+  assert.equal(await page.evaluate(() => records.find(r=>r.id==='qa-cuota-a').type), 'Cuota planificada');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
+  await pagoConCuota.getByRole('button', {name:'Ver factura de origen: Factura A'}).click();
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Factura');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
+  for (const detalle of ['Referencia de otra cuota','Referencia de otro proceso']) {
+    const filaInvalida = movimientos.getByRole('row').filter({hasText:detalle});
+    await filaInvalida.getByText('Origen no válido para este proceso y cuota; revisar', {exact:true}).waitFor();
+    assert.equal(await filaInvalida.getByRole('button', {name:/de origen/}).count(), 0);
+  }
   await pagoConCuota.getByRole('button', {name:'Ver / editar movimiento'}).click();
   assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Pago');
   await actividad.getByRole('button', {name:'Cancelar'}).click();
@@ -271,7 +290,7 @@ try {
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-factura-a', 'qa-factura-extra']);
   await actividad.locator('[name="type"]').selectOption('Reverso');
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-b');
-  await actividad.getByText('No hay pagos registrados para esta cuota.', {exact:false}).waitFor();
+  await actividad.getByText('No hay pagos con factura de origen válida para esta cuota.', {exact:false}).waitFor();
   await actividad.locator('[name="installmentId"]').selectOption('qa-cuota-a');
   assert.deepEqual(await actividad.locator('[name="sourceId"] option').evaluateAll(os=>os.map(o=>o.value)), ['', 'qa-pago-a']);
   await actividad.locator('[name="type"]').selectOption('Nota de crédito');
@@ -344,6 +363,12 @@ try {
   const botonPagoMovil = page.locator('.ux-movimientos-financieros').getByRole('row').filter({hasText:'Pago A'}).getByRole('button', {name:'Ver / editar movimiento'});
   const cajaPagoMovil = await botonPagoMovil.boundingBox();
   assert.ok(cajaPagoMovil && cajaPagoMovil.x >= 0 && cajaPagoMovil.x + cajaPagoMovil.width <= 390);
+  const origenMovil = page.locator('.ux-movimientos-financieros').getByRole('row').filter({hasText:'Pago A'}).getByRole('button', {name:'Ver factura de origen: Factura A'});
+  const cajaOrigen = await origenMovil.boundingBox();
+  assert.ok(cajaOrigen && cajaOrigen.x >= 0 && cajaOrigen.x + cajaOrigen.width <= 390);
+  await origenMovil.click();
+  assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Factura');
+  await actividad.getByRole('button', {name:'Cancelar'}).click();
   await botonPagoMovil.click();
   assert.equal(await actividad.locator('[name="type"]').inputValue(), 'Pago');
   await actividad.getByRole('button', {name:'Cancelar'}).click();

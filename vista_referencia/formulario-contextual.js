@@ -60,7 +60,9 @@
       if (!esperado) return;
       const previo = origen.value;
       origen.replaceChildren(new Option(cuota.value ? 'Seleccionar documento' : 'Selecciona primero una cuota', ''));
-      records.filter(z => z.processId === selected && z.type === esperado && z.installmentId === cuota.value && z.id !== registro.id)
+      records.filter(z => z.processId === selected && z.type === esperado && z.installmentId === cuota.value && z.id !== registro.id &&
+        (esperado !== 'Pago' || records.some(f => f.id === z.sourceId && f.type === 'Factura' &&
+          f.processId === selected && f.installmentId === z.installmentId)))
         .sort((a,b) => (a.date || '').localeCompare(b.date || ''))
         .forEach(z => origen.add(new Option(`${z.type} · ${z.detail || 'Sin detalle'} · ${money(z.amount)}`, z.id)));
       if ([...origen.options].some(o => o.value === previo)) origen.value = previo;
@@ -102,6 +104,13 @@
       const datos = Object.fromEntries(new FormData(form));
       const existentes = records.filter(x => x.processId === selected);
       const dependientes = registro.id ? existentes.filter(x => x.sourceId === registro.id) : [];
+      const movimientosCuota = registro.id && registro.type === 'Cuota planificada' ?
+        existentes.filter(x => x.installmentId === registro.id) : [];
+      if (movimientosCuota.length && datos.type !== 'Cuota planificada') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        alert('Esta cuota tiene movimientos vinculados. No se puede cambiar su tipo mientras existan esas relaciones.');
+        return;
+      }
       if (dependientes.length && (datos.type !== registro.type || datos.installmentId !== (registro.installmentId || ''))) {
         e.preventDefault(); e.stopImmediatePropagation();
         alert('Este registro tiene movimientos vinculados. No se puede cambiar su tipo ni su cuota.');
