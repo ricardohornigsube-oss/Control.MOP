@@ -19,6 +19,58 @@
     });
     return boton;
   }
+  const abrirProceso = processForm;
+  processForm = function (proceso = {}) {
+    abrirProceso(proceso);
+    const form = document.querySelector('#processform');
+    const anterior = form?.elements.successor;
+    const servicio = form?.elements.serviceKey;
+    if (!anterior || !servicio || anterior.tagName === 'SELECT') return;
+    const selector = document.createElement('select');
+    selector.name = 'successor';
+    selector.setAttribute('aria-describedby', 'ux-ayuda-sucesor');
+    let seleccionado = anterior.value;
+    anterior.replaceWith(selector);
+    const ayuda = crear('small', 'ux-ayuda-sucesor');
+    ayuda.id = 'ux-ayuda-sucesor';
+    ayuda.setAttribute('role', 'status');
+    selector.after(ayuda);
+    const porId = new Map(processes.map(item => [item.id, item]));
+    const formarCiclo = candidato => {
+      const origen = String(form.elements.id.value || proceso.id || '').trim();
+      const vistos = new Set(origen ? [origen] : []);
+      let actual = candidato;
+      while (actual) {
+        if (vistos.has(actual.id)) return true;
+        vistos.add(actual.id);
+        actual = actual.successor ? porId.get(actual.successor) : null;
+      }
+      return false;
+    };
+    const actualizar = () => {
+      const clave = normalizarServicio(servicio.value);
+      const id = String(form.elements.id.value || proceso.id || '').trim();
+      const candidatos = clave ? processes.filter(item => item.id !== id &&
+        normalizarServicio(item.serviceKey) === clave && !formarCiclo(item))
+        .sort((a,b) => String(a.name || a.id).localeCompare(String(b.name || b.id), 'es')) : [];
+      selector.replaceChildren(new Option('Sin proceso sucesor', ''));
+      for (const candidato of candidatos) {
+        selector.add(new Option(`${candidato.id} · ${candidato.name || 'Sin nombre'} · ${candidato.stage || 'Sin etapa'}`, candidato.id));
+      }
+      const incompatible = !!seleccionado && !candidatos.some(item => item.id === seleccionado);
+      if (incompatible) selector.add(new Option(`Vínculo anterior: ${seleccionado} · requiere revisión`, seleccionado));
+      selector.value = seleccionado || '';
+      ayuda.textContent = incompatible ?
+        'El vínculo seleccionado no está disponible para este servicio o podría formar un ciclo. Revisa el servicio y el sucesor antes de guardar; no se ha eliminado.' :
+        !clave ? 'Primero indica el servicio común para ver sus procesos candidatos.' :
+        candidatos.length ? 'Solo se muestran otros procesos del mismo servicio que no forman ciclos.' :
+          'No hay otros procesos candidatos de este servicio. Crea o asigna el proceso sucesor y vuelve a seleccionarlo.';
+    };
+    selector.addEventListener('change', () => { seleccionado = selector.value; actualizar(); });
+    servicio.addEventListener('input', () => { seleccionado = selector.value; actualizar(); });
+    form.elements.id.addEventListener('input', () => { seleccionado = selector.value; actualizar(); });
+    actualizar();
+  };
   function compactarPlanificacion(app, proceso) {
     const panel = app.querySelector('[aria-label="Planificación inicial"]');
     const lista = panel?.querySelector('dl');
@@ -242,7 +294,10 @@
       const movimientosMovil = !!selected && view !== 'Reportes' && tab === 'Finanzas' && !sinDatos &&
         !!contenedor.closest('.ux-movimientos-financieros') &&
         encabezados.join('|') === 'Fecha|Tipo|Cuota|Origen|Monto|Acción';
-      const adaptable = carteraMovil || reporteMovil || movimientosMovil;
+      const renovacionesMovil = !!selected && tab === 'Servicio y renovaciones' && !sinDatos &&
+        encabezados.join('|') === 'Proceso|RFI|Licitación|Etapa / estado|Contrato hasta|Facturado / pagado|Acción' &&
+        [...filas].every(fila => fila.cells.length === encabezados.length);
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -377,7 +432,25 @@
           inicio ? `Fecha orientativa para iniciar la preparación: ${inicio} (${dias} días antes del término registrado).` : 'Completa la fecha de término y una anticipación válida para calcular una fecha orientativa.';
         info.append(crear('p', '', texto));
         const sucesor = p.successor && processes.find(x => x.id === p.successor);
-        if (sucesor) info.append(crear('p', '', `Sucesor registrado: ${sucesor.id} · ${sucesor.name || 'Sin nombre'} · Etapa: ${sucesor.stage || 'Sin informar'}.`));
+        const mismoServicio = item => !!normalizarServicio(p.serviceKey) && normalizarServicio(item.serviceKey) === normalizarServicio(p.serviceKey);
+        if (sucesor && mismoServicio(sucesor)) info.append(crear('p', '', `Sucesor registrado: ${sucesor.id} · ${sucesor.name || 'Sin nombre'} · Etapa: ${sucesor.stage || 'Sin informar'}.`));
+        else if (p.successor) {
+          info.append(crear('p', 'ux-aviso', `El sucesor ${p.successor} no se encontró en este servicio. Revisa el vínculo; no se ha modificado.`));
+          const enlace = [...panel.querySelectorAll('button[data-act="open"]')].find(b => b.dataset.id === p.successor);
+          if (enlace && !sucesor) { enlace.disabled = true; enlace.textContent = 'Sucesor no disponible'; }
+          else if (enlace) enlace.textContent = 'Revisar expediente vinculado de otro servicio';
+        }
+        const anteriores = processes.filter(item => item.id !== p.id && item.successor === p.id);
+        if (anteriores.length > 1) info.append(crear('p', 'ux-aviso', 'Más de un proceso indica este expediente como sucesor. Revisa esas relaciones.'));
+        for (const anterior of anteriores) {
+          if (!mismoServicio(anterior)) {
+            info.append(crear('p', 'ux-aviso', `El proceso ${anterior.id} apunta a este expediente, pero su servicio es distinto o no está informado. Revisa el vínculo.`));
+            continue;
+          }
+          info.append(crear('p', '', `Antecesor registrado: ${anterior.id} · ${anterior.name || 'Sin nombre'} · Etapa: ${anterior.stage || 'Sin informar'}.`));
+          const abrir = crear('button', '', `Abrir antecesor ${anterior.id}`);
+          abrir.type = 'button'; abrir.dataset.act = 'open'; abrir.dataset.id = anterior.id; info.append(abrir);
+        }
         info.append(crear('p', 'ux-nota', 'La fecha es orientativa. Un sucesor registrado no acredita cobertura contractual efectiva.'));
         info.append(botonEditar(p, 'recurrent', 'Editar datos de continuidad'));
         panel.querySelector('h3').after(info);
