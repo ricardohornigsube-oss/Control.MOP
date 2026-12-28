@@ -821,6 +821,22 @@
         ['Revisa el monto y las fechas del contrato.', 'Crea o revisa sus cuotas planificadas.', 'Registra cada factura en su cuota y vincula pagos o notas de crédito a la factura correspondiente.', 'Compara lo planificado, facturado y pagado; revisa el saldo antes de tomar decisiones.'].forEach(texto => lista.append(crear('li', '', texto)));
         guia.append(lista, crear('p', 'ux-nota', 'Son registros internos; no acreditan recepción conforme, pago oficial ni conciliación.'));
         guia.append(botonEditar(p, 'contractAmount', 'Revisar datos del contrato'));
+        const propios = records.filter(r => r.processId === p.id);
+        const cuotas = propios.filter(r => r.type === 'Cuota planificada');
+        const facturas = propios.filter(r => r.type === 'Factura' && cuotas.some(c => c.id === r.installmentId));
+        const accesos = crear('div', 'ux-accesos-pago');
+        accesos.setAttribute('aria-label', 'Acciones guiadas de facturación y pago');
+        const factura = crear('button', '', 'Registrar factura');
+        factura.type = 'button'; factura.disabled = !cuotas.length;
+        factura.addEventListener('click', () => recordForm({type:'Factura'}));
+        const pago = crear('button', '', 'Registrar pago');
+        pago.type = 'button'; pago.disabled = !facturas.length;
+        pago.addEventListener('click', () => recordForm({type:'Pago'}));
+        accesos.append(factura, pago);
+        const ayuda = crear('p', 'ux-nota', !cuotas.length ? 'Para registrar una factura, primero agrega o genera una cuota.' :
+          !facturas.length ? 'Para registrar un pago, primero vincula una factura a una cuota de este proceso.' :
+          'Selecciona la cuota correspondiente; para el pago, elige también la factura de origen.');
+        accesos.append(ayuda); guia.append(accesos);
         panel.querySelector('h3').after(guia);
         revisarPlanFinanciero(guia, p);
       }
