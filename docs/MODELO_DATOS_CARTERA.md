@@ -196,6 +196,13 @@ disponible. Si falta, muestra una advertencia sin modificar el registro. Estas
 revisiones declaradas se presentan por separado y no sustituyen las
 validaciones internas ni acreditan aprobación oficial.
 
+El panel de validaciones resume únicamente los registros del proceso y utiliza
+los mismos estados y nombres de área que el control local existente. Para
+licitación, ese control reconoce «Abastecimiento» y «Jurídica» y requiere que
+las validaciones registradas estén aprobadas. No comprueba identidad, rol o
+facultades, ni exige por sí solo una contraparte técnica; la matriz de permisos
+y los requisitos de cada aprobación deben acordarse con el MOP.
+
 El selector local de sucesor ofrece procesos del mismo servicio y omite
 candidatos que formarían ciclos. Un vínculo anterior que no cumpla esas
 condiciones se mantiene visible con una advertencia; no se modifica por abrir

@@ -320,6 +320,73 @@
     }
     tabla.append(cuerpo); contenedor.append(tabla); panel.append(contenedor); app.append(panel);
   }
+  let filtroValidaciones = {proceso:'', valor:'todas'};
+  function orientarValidaciones(app, proceso) {
+    const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Validaciones internas');
+    const tabla = panel?.querySelector('table');
+    const existente = panel?.querySelector('button[data-act="addrecord"]');
+    if (!panel || !tabla || !existente || panel.querySelector('.ux-validaciones-guia')) return;
+    const validaciones = records.filter(r => r.processId === proceso.id && ['Validación RFI','Validación licitación'].includes(r.type));
+    const porId = new Map(validaciones.map(r => [r.id, r]));
+    const guia = crear('div', 'ux-validaciones-guia');
+    guia.append(crear('strong', '', 'Qué revisar antes de continuar'));
+    guia.append(crear('p', 'ux-nota', 'Este resumen aplica las reglas internas actuales solo a los registros ingresados. No verifica identidad, facultades ni requisitos institucionales.'));
+    const secciones = crear('div', 'ux-validaciones-resumen');
+    for (const [tipo, titulo] of [['Validación RFI','RFI'],['Validación licitación','Licitación']]) {
+      const filas = validaciones.filter(r=>r.type === tipo);
+      const aprobadas = filas.filter(r=>r.recordStatus === 'Aprobado').length;
+      const tarjeta = crear('div', 'ux-validaciones-tarjeta');
+      tarjeta.append(crear('strong', '', titulo));
+      tarjeta.append(crear('p', '', filas.length ? `${aprobadas} de ${filas.length} ${filas.length === 1 ? 'validación registrada está marcada como aprobada' : 'validaciones registradas están marcadas como aprobadas'}.` : 'Aún no hay validaciones registradas.'));
+      if (tipo === 'Validación licitación') {
+        for (const area of ['Abastecimiento','Jurídica']) {
+          const coincidencias = filas.filter(r=>String(r.reviewArea || '').trim().toLocaleLowerCase('es') === area.toLocaleLowerCase('es'));
+          const texto = !coincidencias.length ? 'Sin registrar con ese nombre' :
+            coincidencias.every(r=>r.recordStatus === 'Aprobado') ? 'Registros de esta área marcados como aprobados' : 'Tiene registros no aprobados';
+          tarjeta.append(crear('p', '', `${area}: ${texto}.`));
+        }
+        if (filas.some(r=>String(r.reviewArea || '').trim().toLocaleLowerCase('es') === 'juridica'))
+          tarjeta.append(crear('p', 'ux-nota', 'Para el control actual, selecciona «Jurídica» con tilde en el área.'));
+        tarjeta.append(crear('p', 'ux-nota', 'La revisión técnica y las facultades de cada persona requieren definición institucional; este resumen no las verifica.'));
+      }
+      secciones.append(tarjeta);
+    }
+    guia.append(secciones); panel.querySelector('h3').after(guia);
+    existente.textContent = '+ Registrar validación RFI';
+    const licitacion = crear('button', 'ux-validacion-accion', '+ Registrar validación de licitación');
+    licitacion.type = 'button'; licitacion.addEventListener('click', () => recordForm({type:'Validación licitación'}));
+    existente.after(licitacion);
+    if (filtroValidaciones.proceso !== proceso.id) filtroValidaciones = {proceso:proceso.id, valor:'todas'};
+    const controles = crear('div', 'ux-filtro-validaciones');
+    const etiqueta = crear('label');
+    etiqueta.append(crear('span', '', 'Mostrar validaciones'));
+    const selector = document.createElement('select');
+    for (const [valor,texto] of [['todas','Todas'],['rfi','Solo RFI'],['licitacion','Solo licitación'],['revisar','No aprobadas'],['aprobadas','Marcadas como aprobadas']])
+      selector.add(new Option(texto, valor));
+    selector.value = filtroValidaciones.valor; etiqueta.append(selector); controles.append(etiqueta);
+    const estado = crear('p', 'ux-nota'); estado.setAttribute('role', 'status'); controles.append(estado);
+    const contenedor = tabla.closest('.tablewrap'); contenedor?.classList.add('ux-validaciones-tabla');
+    contenedor?.before(controles);
+    const actualizar = () => {
+      const filas = [...tabla.querySelectorAll('tbody tr')].filter(f=>f.querySelector('[data-act="editrecord"]'));
+      let mostradas = 0;
+      for (const fila of filas) {
+        const id = fila.querySelector('[data-act="editrecord"]').dataset.id;
+        const registro = porId.get(id);
+        const valor = selector.value;
+        const coincide = !!registro && (valor === 'todas' || (valor === 'rfi' && registro.type === 'Validación RFI') ||
+          (valor === 'licitacion' && registro.type === 'Validación licitación') ||
+          (valor === 'revisar' && registro.recordStatus !== 'Aprobado') ||
+          (valor === 'aprobadas' && registro.recordStatus === 'Aprobado'));
+        fila.hidden = !coincide;
+        if (coincide) mostradas++;
+      }
+      estado.textContent = `Mostrando ${mostradas} de ${filas.length} validaciones de este proceso.`;
+      filtroValidaciones = {proceso:proceso.id, valor:selector.value};
+    };
+    selector.addEventListener('change', actualizar);
+    actualizar();
+  }
   function mejorarTablas() {
     document.querySelectorAll('#app .tablewrap').forEach(contenedor => {
       if (!contenedor.querySelector('table')) return;
@@ -342,7 +409,10 @@
       const revisionesMovil = !!selected && tab === 'Validaciones' && !sinDatos &&
         !!contenedor.closest('.ux-revisiones-documentales') &&
         encabezados.join('|') === 'Documento / versión|Etapa|Persona / área|Decisión|Comentario|Fecha|Acción';
-      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil;
+      const validacionesMovil = !!selected && tab === 'Validaciones' && !sinDatos &&
+        !!contenedor.closest('section.panel')?.querySelector('.ux-validaciones-guia') &&
+        encabezados.join('|') === 'Documento|Persona / rol|Área|Estado|Comentario|Fecha|Acción';
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil || validacionesMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -474,7 +544,7 @@
         enlace.href = '#documentos-locales'; panel.querySelector('.section-title')?.after(enlace);
       }
     }
-    if (p && tab === 'Validaciones') revisionesDocumentales(app, p);
+    if (p && tab === 'Validaciones') { orientarValidaciones(app, p); revisionesDocumentales(app, p); }
     if (p) integrarEtapa(app, p);
     if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
     if (p && tab === 'Continuidad') {
