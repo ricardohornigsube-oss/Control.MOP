@@ -964,11 +964,13 @@
         info.append(crear('p', 'ux-nota', 'La fecha es orientativa. Un sucesor registrado no acredita cobertura contractual efectiva.'));
         info.append(botonEditar(p, 'recurrent', 'Editar datos de continuidad'));
         if (!p.successor) {
+          const elegirSucesor = botonEditar(p, 'successor', 'Seleccionar proceso sucesor');
+          elegirSucesor.disabled = !normalizarServicio(p.serviceKey);
           const crearSucesor = crear('button', '', 'Crear iniciativa para este servicio');
           crearSucesor.type = 'button'; crearSucesor.disabled = !normalizarServicio(p.serviceKey);
           crearSucesor.addEventListener('click', () => processForm({serviceKey:p.serviceKey}));
-          info.append(crearSucesor, crear('p', 'ux-nota', normalizarServicio(p.serviceKey) ?
-            'Se abrirá una iniciativa nueva con el servicio prellenado. Después de guardarla, vuelve a editar continuidad y selecciónala como sucesora. No se copian pagos ni documentos.' :
+          info.append(crearSucesor, elegirSucesor, crear('p', 'ux-nota', normalizarServicio(p.serviceKey) ?
+            'Para una renovación nueva, crea una iniciativa con el servicio prellenado. Al guardarla, usa «Seleccionar proceso sucesor» para vincularla; no se copian pagos ni documentos.' :
             'Primero indica el servicio común en los datos del proceso para crear una iniciativa relacionada.'));
         }
         panel.querySelector('h3').after(info);

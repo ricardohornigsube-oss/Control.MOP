@@ -161,8 +161,9 @@ try {
   await form.locator('[name="id"]').fill('QA-RENOVACION-2027');
   await form.locator('[name="name"]').fill('Renovación fibra ficticia');
   await guardarProceso();
-  await editarProceso();
-  await form.getByText('Continuidad y renovación',{exact:true}).click();
+  await pagina.getByRole('button',{name:'Seleccionar proceso sucesor'}).click();
+  assert.equal(await form.locator('[name="successor"]').isVisible(), true);
+  assert.equal(await form.locator('[name="successor"]').inputValue(), '');
   await form.locator('[name="successor"]').selectOption('QA-RENOVACION-2027');
   await guardarProceso();
   await abrirArea('Continuidad');

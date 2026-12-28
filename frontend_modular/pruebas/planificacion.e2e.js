@@ -403,10 +403,11 @@ try {
   await page.locator('button[role="tab"][data-tab="Continuidad"]').click();
   await page.getByText(/Fecha orientativa para iniciar la preparación: 01-01-2028/).waitFor();
   await page.getByText(/no acredita cobertura contractual efectiva/).waitFor();
-  await page.getByRole('button', {name:'Editar datos de continuidad'}).click();
+  await page.getByRole('button', {name:'Seleccionar proceso sucesor'}).click();
   assert.equal(await form.locator('[name="recurrent"]').isVisible(), true);
   const sucesor = form.locator('[name="successor"]');
   assert.equal(await sucesor.evaluate(e=>e.tagName), 'SELECT');
+  assert.equal(await sucesor.inputValue(), '');
   assert.equal(await sucesor.locator('option[value="QA-PLAN-2"]').count(), 1);
   assert.equal(await sucesor.locator('option[value="QA-PLAN-3"]').count(), 0);
   await sucesor.selectOption('QA-PLAN-2');
