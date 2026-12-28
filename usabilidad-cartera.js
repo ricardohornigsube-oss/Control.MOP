@@ -278,6 +278,48 @@
     const ir = crear('button', '', 'Ir a documentos y versiones');
     ir.type = 'button'; ir.dataset.act = 'tab'; ir.dataset.tab = 'Documentos'; panel.append(ir); app.append(panel);
   }
+  function revisionesDocumentales(app, proceso) {
+    if (app.querySelector('.ux-revisiones-documentales')) return;
+    const revisiones = records.filter(r => r.processId === proceso.id && r.documentRecordId);
+    const panel = crear('section', 'panel ux-revisiones-documentales');
+    panel.append(crear('h3', '', 'Revisiones de versiones documentales'),
+      crear('p', '', 'Comentarios declarados sobre una versión concreta. No acreditan identidad, facultades ni aprobación oficial y no sustituyen las validaciones internas de arriba.'));
+    const contenedor = crear('div', 'tablewrap'), tabla = document.createElement('table');
+    const cabecera = document.createElement('thead'), filaCabecera = document.createElement('tr');
+    ['Documento / versión','Etapa','Persona / área','Decisión','Comentario','Fecha','Acción'].forEach(t => filaCabecera.append(crear('th', '', t)));
+    cabecera.append(filaCabecera); tabla.append(cabecera);
+    const cuerpo = document.createElement('tbody');
+    if (!revisiones.length) {
+      const fila = document.createElement('tr'), celda = crear('td', '', 'Aún no hay revisiones asociadas a versiones de este proceso.');
+      celda.colSpan = 7; fila.append(celda); cuerpo.append(fila);
+    }
+    for (const revision of revisiones) {
+      const documento = records.find(d => d.id === revision.documentRecordId && d.processId === proceso.id && d.type === 'Versión documental');
+      const fila = document.createElement('tr');
+      const nombre = documento ? `${documento.documentType || 'Documento'} · versión ${documento.documentVersion || 'Sin versión'}` : 'Versión no disponible; revisar';
+      const etapa = documento?.documentStage || documento?.recordArea || 'Sin etapa indicada';
+      [nombre, etapa, `${revision.responsible || 'Sin persona'} · ${revision.reviewArea || 'Sin área'}`,
+        revision.recordStatus || 'Sin decisión', revision.detail || 'Sin comentario', revision.date || 'Sin fecha'].forEach(valor => fila.append(crear('td', '', valor)));
+      const accion = document.createElement('td');
+      if (documento?.fileContent) {
+        const boton = crear('button', '', 'Ver versión');
+        boton.type = 'button'; boton.setAttribute('aria-label', `Ver versión: ${nombre}`);
+        boton.addEventListener('click', () => {
+          tab = 'Documentos'; render();
+          requestAnimationFrame(() => {
+            const destino = [...document.querySelectorAll('#documentos-locales [data-version-id]')].find(e => e.dataset.versionId === documento.id);
+            if (destino) { destino.tabIndex = -1; destino.scrollIntoView({block:'start'}); destino.focus({preventScroll:true}); }
+          });
+        });
+        accion.append(boton);
+      } else if (documento) {
+        const boton = crear('button', '', 'Ver registro documental');
+        boton.type = 'button'; boton.dataset.act = 'editrecord'; boton.dataset.id = documento.id; accion.append(boton);
+      } else accion.append(crear('span', '', 'Sin versión vinculada'));
+      fila.append(accion); cuerpo.append(fila);
+    }
+    tabla.append(cuerpo); contenedor.append(tabla); panel.append(contenedor); app.append(panel);
+  }
   function mejorarTablas() {
     document.querySelectorAll('#app .tablewrap').forEach(contenedor => {
       if (!contenedor.querySelector('table')) return;
@@ -297,7 +339,10 @@
       const renovacionesMovil = !!selected && tab === 'Servicio y renovaciones' && !sinDatos &&
         encabezados.join('|') === 'Proceso|RFI|Licitación|Etapa / estado|Contrato hasta|Facturado / pagado|Acción' &&
         [...filas].every(fila => fila.cells.length === encabezados.length);
-      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil;
+      const revisionesMovil = !!selected && tab === 'Validaciones' && !sinDatos &&
+        !!contenedor.closest('.ux-revisiones-documentales') &&
+        encabezados.join('|') === 'Documento / versión|Etapa|Persona / área|Decisión|Comentario|Fecha|Acción';
+      const adaptable = carteraMovil || reporteMovil || movimientosMovil || renovacionesMovil || revisionesMovil;
       contenedor.classList.toggle('ux-tabla-vacia', sinDatos);
       contenedor.classList.toggle('ux-cartera-movil', adaptable);
       if (adaptable) for (const fila of filas) [...fila.cells].forEach((celda, i) => {
@@ -418,6 +463,18 @@
       const aviso = resumen?.querySelector('.notice');
       if (aviso) aviso.textContent = 'Los movimientos nuevos verifican relaciones y límites básicos; revisa los registros anteriores. Esto no sustituye una conciliación oficial.';
     }
+    if (p && tab === 'Documentos') {
+      const panel = [...app.querySelectorAll('section.panel')].find(x => x.querySelector('h3')?.textContent.trim() === 'Documentos y referencias');
+      const resumen = panel?.querySelector('.section-title .muted');
+      if (resumen) resumen.textContent = 'Esta tabla muestra registros y referencias. Las versiones cargadas se gestionan más abajo y permanecen solo en este navegador.';
+      const aviso = panel?.querySelector('.notice');
+      if (aviso) aviso.textContent = 'Los archivos locales no se sincronizan ni cuentan con custodia institucional; no se verifica su contenido y el historial no es inmutable.';
+      if (panel && !panel.querySelector('.ux-ir-versiones')) {
+        const enlace = crear('a', 'ux-ir-versiones', 'Ir a documentos y versiones locales ↓');
+        enlace.href = '#documentos-locales'; panel.querySelector('.section-title')?.after(enlace);
+      }
+    }
+    if (p && tab === 'Validaciones') revisionesDocumentales(app, p);
     if (p) integrarEtapa(app, p);
     if (p && tab === 'Libro de implementación') documentosImplementacion(app, p);
     if (p && tab === 'Continuidad') {
