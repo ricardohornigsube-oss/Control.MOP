@@ -126,6 +126,7 @@ try {
   await form.locator('[name="recurrent"]').selectOption('Sí');
   await guardarProceso();
   await registrar('Libro de implementación','Hito de implementación','Instalación en sede QA',{fecha:'2024-02-01'});
+  await registrar('Libro de implementación','Aprendizaje para renovación','Verificar cobertura de respaldo',{fecha:'2024-02-02',persona:'Ana QA'});
   ok('Contrato, fechas, recurrencia e hito de implementación');
 
   paso='cuotas y pagos';
@@ -177,6 +178,21 @@ try {
   ok('Registros visibles tras recargar en el mismo navegador aislado');
   paso='RFI y licitación de renovación';
   await pagina.getByRole('row').filter({hasText:'QA-RENOVACION-2027'}).getByRole('button',{name:'Abrir'}).click();
+  await abrirArea('RFI');
+  const lecciones = pagina.locator('[aria-label="Aprendizajes de procesos anteriores"]');
+  await pagina.evaluate(() => { processes.find(p=>p.id==='QA-INTEGRAL-2026').serviceKey='Otro servicio ficticio'; render(); });
+  assert.equal(await lecciones.count(), 0);
+  await pagina.evaluate(() => { processes.find(p=>p.id==='QA-INTEGRAL-2026').serviceKey='Fibra QA integral'; render(); });
+  await lecciones.getByText('QA-INTEGRAL-2026 · Fibra óptica ficticia · 1 aprendizaje',{exact:true}).click();
+  await lecciones.getByText(/Verificar cobertura de respaldo/).waitFor();
+  await lecciones.getByText(/Ana QA/).waitFor();
+  assert.equal(await pagina.evaluate(() => records.filter(r=>r.processId==='QA-RENOVACION-2027' && r.type==='Aprendizaje para renovación').length), 0);
+  await lecciones.getByRole('button',{name:'Abrir libro del proceso anterior QA-INTEGRAL-2026'}).click();
+  assert.equal(await pagina.locator('button[role="tab"][data-tab="Libro de implementación"]').getAttribute('aria-selected'),'true');
+  await pagina.getByRole('row').filter({hasText:'Verificar cobertura de respaldo'}).waitFor();
+  await pagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await pagina.getByRole('row').filter({hasText:'QA-RENOVACION-2027'}).getByRole('button',{name:'Abrir'}).click();
+  ok('Aprendizamiento del proceso anterior visible en el nuevo RFI, sin copiar registros');
   await registrar('RFI','RFI','Nuevo RFI de renovación');
   await registrar('RFI','Validación RFI','Validación renovación',{persona:'Ana QA',unidad:'Contraparte técnica',estado:'Aprobado'});
   await editarProceso();
