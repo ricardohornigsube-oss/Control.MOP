@@ -1,0 +1,42 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+
+const navegador = await chromium.launch({headless:true});
+try {
+  const contexto = await navegador.newContext({viewport:{width:1440,height:900}});
+  const pagina = await contexto.newPage();
+  const errores = [];
+  pagina.on('pageerror', error => errores.push(error.message));
+  const base = process.env.MOP_PORTAL_QA_URL || 'http://127.0.0.1:8765/';
+  assert.equal((await pagina.request.get(new URL('/privado/',base).href)).status(),401);
+  await pagina.goto(new URL('/portal/',base).href,{waitUntil:'networkidle'});
+  await pagina.getByRole('heading',{name:'Acceso a la prueba local'}).waitFor();
+  const form = pagina.locator('#form-acceso');
+  await form.locator('[name="username"]').fill('usuario-ficticio');
+  await form.locator('[name="password"]').fill('incorrecta');
+  await form.getByRole('button',{name:'Ingresar'}).click();
+  await pagina.getByText('No fue posible ingresar. Revisa tus credenciales.').waitFor();
+  assert.equal(await form.locator('[name="password"]').inputValue(), '');
+  assert.equal((await pagina.request.get(new URL('/privado/',base).href)).status(),401);
+  await form.locator('[name="password"]').fill('clave-ficticia-123');
+  await form.getByRole('button',{name:'Ingresar'}).click();
+  await pagina.waitForURL('**/privado/');
+  await pagina.locator('#nav button').first().waitFor({state:'attached'});
+  await pagina.locator('button[data-act="new"]').first().click();
+  const proceso = pagina.locator('#processform');
+  await proceso.locator('[name="id"]').fill('QA-PORTAL-1');
+  await proceso.locator('[name="name"]').fill('Iniciativa ficticia');
+  await proceso.getByRole('button',{name:'Guardar proceso'}).click();
+  await pagina.locator('#dialog').waitFor({state:'hidden'});
+  await pagina.locator('#nav button').filter({hasText:'Cartera'}).click();
+  await pagina.getByRole('row').filter({hasText:'QA-PORTAL-1'}).waitFor();
+  await pagina.getByRole('button',{name:'Cerrar sesión'}).click();
+  await pagina.waitForURL('**/portal/');
+  assert.equal((await pagina.request.get(new URL('/privado/',base).href)).status(),401);
+  assert.deepEqual(errores, []);
+  await pagina.setViewportSize({width:390,height:844});
+  const caja = await pagina.locator('#form-acceso button').boundingBox();
+  assert.ok(caja && caja.x >= 0 && caja.x + caja.width <= 390);
+  console.log('Portada, rechazo, ingreso, vista privada y cierre de sesión probados localmente.');
+  await contexto.close();
+} finally {await navegador.close();}

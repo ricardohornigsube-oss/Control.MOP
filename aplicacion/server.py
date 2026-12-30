@@ -34,6 +34,12 @@ FRONTEND = ROOT / 'frontend'
 SCHEMA = ROOT / 'base_datos' / 'schema.sql'
 DATABASE = ROOT / 'desarrollo_local.sqlite3'
 MODULAR_FRONTEND = ROOT.parent / 'frontend_modular' / 'dist'
+PORTAL = ROOT / 'portal'
+REFERENCIA = ROOT.parent / 'vista_referencia'
+ARCHIVOS_PRIVADOS = frozenset(('ux-expediente.css','qa-aditivo.js','documentos-locales.js',
+    'paneles-control.js','pac-indicadores.js','pac-finanzas.js','pac-conciliacion.js',
+    'pac-presupuesto-global.js','pac-archivo.js','pac-archivo-vista.js','orientacion-compra.js',
+    'planificacion-iniciativa.js','formulario-contextual.js','usabilidad-cartera.css','usabilidad-cartera.js'))
 PROCESS_STAGES = ('Idea / necesidad','Redacción RFI','Validación interna RFI',
                   'Consultas y reuniones RFI','Respuestas y conclusiones RFI',
                   'Redacción de bases','Validación interna de bases',
@@ -47,6 +53,16 @@ def connect():
 
 def initialise():
     inicializar_sqlite(connect, SCHEMA)
+
+def inicializar_cuenta_local(username, password):
+    username = username.strip()
+    if not username or len(username) > 200:
+        raise ValueError('Indique un nombre de usuario local válido.')
+    if len(password) < 12:
+        raise ValueError('Defina una contraseña local de al menos 12 caracteres.')
+    with connect() as database:
+        if not database.execute('SELECT 1 FROM users LIMIT 1').fetchone():
+            database.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)', (username,password_hash(password),'admin'))
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self, code, obj, headers=()):
@@ -81,6 +97,18 @@ class Handler(BaseHTTPRequestHandler):
         return db.execute('SELECT u.id,u.username,u.role FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1', (digest, int(time.time()))).fetchone()
 
     def do_GET(self):
+        from urllib.parse import urlsplit
+        ruta = urlsplit(self.path).path
+        if ruta in ('/portal/', '/portal/acceso.js', '/portal/portal.css'):
+            nombre = {'/portal/':'index.html', '/portal/acceso.js':'acceso.js', '/portal/portal.css':'portal.css'}[ruta]
+            archivo = PORTAL / nombre
+            if not archivo.is_file() or archivo.is_symlink(): return self.respond(404, {'error':'Archivo no disponible'})
+            contenido = archivo.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', {'index.html':'text/html; charset=utf-8','acceso.js':'text/javascript; charset=utf-8','portal.css':'text/css; charset=utf-8'}[nombre])
+            self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            self.end_headers(); self.wfile.write(contenido); return
         if self.path == '/':
             data = (FRONTEND / 'index.html').read_bytes()
             self.send_response(200)
@@ -97,6 +125,28 @@ class Handler(BaseHTTPRequestHandler):
             user = self.user(db)
             if not user:
                 return self.respond(401, {'error':'Sesión requerida'})
+            if ruta == '/privado/' or ruta.startswith('/privado/'):
+                nombre = ruta.removeprefix('/privado/')
+                if not nombre:
+                    archivo = REFERENCIA / 'index.html'
+                    tipo = 'text/html; charset=utf-8'
+                elif nombre == 'sesion-local.js':
+                    archivo = PORTAL / nombre
+                    tipo = 'text/javascript; charset=utf-8'
+                elif nombre in ARCHIVOS_PRIVADOS:
+                    archivo = REFERENCIA / nombre
+                    tipo = 'text/css; charset=utf-8' if nombre.endswith('.css') else 'text/javascript; charset=utf-8'
+                else:
+                    return self.respond(404, {'error':'Archivo no disponible'})
+                if not archivo.is_file() or archivo.is_symlink(): return self.respond(404, {'error':'Archivo no disponible'})
+                contenido = archivo.read_bytes()
+                if not nombre:
+                    contenido = contenido.replace(b'</body></html>', b'<script src="/privado/sesion-local.js" defer></script></body></html>')
+                self.send_response(200); self.send_header('Content-Type',tipo)
+                self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
+                # La referencia histórica contiene código y estilos en línea: solo prueba local.
+                self.send_header('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+                self.end_headers(); self.wfile.write(contenido); return
             if self.path == '/modular/':
                 page=MODULAR_FRONTEND/'index.html'
                 if not page.is_file(): return self.respond(404, {'error':'Vista modular no compilada'})
@@ -446,11 +496,9 @@ if __name__ == '__main__':
     except ValueError as error:
         raise SystemExit(str(error)) from error
     initialise()
-    password = os.environ.get('MOP_DEV_PASSWORD', '')
-    if len(password) < 12:
-        raise SystemExit('Defina MOP_DEV_PASSWORD con al menos 12 caracteres para crear el usuario local de prueba.')
-    with connect() as database:
-        if not database.execute('SELECT 1 FROM users LIMIT 1').fetchone():
-            database.execute('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)', ('admin',password_hash(password),'admin'))
+    try:
+        inicializar_cuenta_local(os.environ.get('MOP_DEV_USERNAME', 'admin'), os.environ.get('MOP_DEV_PASSWORD', ''))
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     print('Desarrollo local: http://127.0.0.1:8765 — solo datos ficticios', flush=True)
     ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
