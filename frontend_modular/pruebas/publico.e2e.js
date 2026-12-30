@@ -15,11 +15,16 @@ try {
     await page.getByText('El acceso privado todavía no está habilitado en esta dirección. No ingreses credenciales.').waitFor();
     assert.equal(await page.locator('input[name="password"]').isDisabled(),true);
     assert.equal(await page.getByRole('button',{name:'Ingresar'}).isDisabled(),true);
+    const accesoPublico = page.locator('#continuar-publico');
+    assert.equal(await accesoPublico.evaluate(f=>f.checkValidity()),false);
+    await accesoPublico.getByLabel('Usuario').fill('usuario-ficticio-qa');
+    assert.equal(await accesoPublico.evaluate(f=>f.checkValidity()),true);
     const dimensiones = await page.evaluate(() => ({ancho:document.documentElement.clientWidth, contenido:document.documentElement.scrollWidth}));
     assert.ok(dimensiones.contenido <= dimensiones.ancho, 'No debe haber desbordamiento horizontal');
-    await page.getByRole('link',{name:'Volver al sitio público',exact:true}).click();
+    await accesoPublico.getByRole('button',{name:'Continuar al sitio público'}).click();
     await page.getByRole('heading',{name:/Una visión clara de cada proceso/}).waitFor();
     assert.ok(new URL(page.url()).pathname.endsWith('/publico.html'));
+    assert.equal(page.url().includes('usuario-ficticio-qa'),false);
     await context.close();
   }
   console.log('Portada y página de ingreso bloqueada sin servidor verificadas en dos tamaños.');
