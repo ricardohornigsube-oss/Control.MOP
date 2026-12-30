@@ -1,7 +1,8 @@
 # Portal y acceso local de desarrollo
 
-El servidor de desarrollo ofrece una portada en `/portal/` y la referencia visual
-en `/privado/`. La ruta privada y sus archivos requieren la sesión local del
+El servidor de desarrollo ofrece la portada en `/portal/publico.html`, su página
+de ingreso en `/portal/acceso.html` y la referencia visual en `/privado/`. La
+ruta privada y sus archivos requieren la sesión local del
 servidor; el ingreso usa `/api/login` y el cierre `/api/logout`.
 
 La cuenta inicial se crea únicamente si la base de desarrollo no tiene usuarios.
@@ -23,3 +24,8 @@ línea y una política de contenido permisiva. El sitio estático de GitHub sigu
 siendo público y no está conectado a este servidor. Para un acceso remoto real
 se requiere infraestructura autorizada, protección en servidor y validación del
 MOP; no exponer el servidor de desarrollo a internet.
+
+La página estática de ingreso solo habilita el formulario si el mismo origen
+responde con el servicio de autenticación esperado. En GitHub Pages permanece
+deshabilitado y no envía credenciales. El servidor local de prueba se detiene
+después de las pruebas y no crea cuentas en GitHub.

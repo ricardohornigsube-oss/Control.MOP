@@ -109,6 +109,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
             self.end_headers(); self.wfile.write(contenido); return
+        publicos = {'/portal/publico.html':('publico.html','text/html; charset=utf-8'),
+                    '/portal/publico.css':('publico.css','text/css; charset=utf-8'),
+                    '/portal/acceso.html':('acceso.html','text/html; charset=utf-8'),
+                    '/portal/acceso-publico.css':('acceso-publico.css','text/css; charset=utf-8'),
+                    '/portal/acceso-publico.js':('acceso-publico.js','text/javascript; charset=utf-8')}
+        if ruta in publicos:
+            nombre, tipo = publicos[ruta]; archivo = REFERENCIA / nombre
+            if not archivo.is_file() or archivo.is_symlink(): return self.respond(404, {'error':'Archivo no disponible'})
+            contenido = archivo.read_bytes(); self.send_response(200); self.send_header('Content-Type', tipo)
+            self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+            self.end_headers(); self.wfile.write(contenido); return
         if self.path == '/':
             data = (FRONTEND / 'index.html').read_bytes()
             self.send_response(200)

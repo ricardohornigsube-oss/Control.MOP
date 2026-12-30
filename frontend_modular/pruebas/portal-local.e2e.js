@@ -9,8 +9,10 @@ try {
   pagina.on('pageerror', error => errores.push(error.message));
   const base = process.env.MOP_PORTAL_QA_URL || 'http://127.0.0.1:8765/';
   assert.equal((await pagina.request.get(new URL('/privado/',base).href)).status(),401);
-  await pagina.goto(new URL('/portal/',base).href,{waitUntil:'networkidle'});
-  await pagina.getByRole('heading',{name:'Acceso a la prueba local'}).waitFor();
+  await pagina.goto(new URL('/portal/publico.html',base).href,{waitUntil:'networkidle'});
+  await pagina.getByRole('link',{name:'Acceso privado',exact:true}).click();
+  await pagina.getByRole('heading',{name:'Acceso privado'}).waitFor();
+  await pagina.getByText('Ingresa tu usuario y contraseña.').waitFor();
   const form = pagina.locator('#form-acceso');
   await form.locator('[name="username"]').fill('usuario-ficticio');
   await form.locator('[name="password"]').fill('incorrecta');

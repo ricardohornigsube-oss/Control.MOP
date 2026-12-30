@@ -51,6 +51,9 @@ class PortalLocalTest(unittest.TestCase):
     def test_portada_login_y_bloqueo(self):
         self.assertEqual(self.peticion('/portal/')[0], 200)
         self.assertEqual(self.peticion('/portal/acceso.js')[0], 200)
+        self.assertEqual(self.peticion('/portal/publico.html')[0], 200)
+        self.assertEqual(self.peticion('/portal/acceso.html')[0], 200)
+        self.assertEqual(self.peticion('/portal/acceso-publico.js')[0], 200)
         for ruta in ('/privado/', '/privado/usabilidad-cartera.js', '/privado/sesion-local.js', '/api/me'):
             estado, _, _ = self.peticion(ruta)
             self.assertEqual(estado, 401, ruta)
