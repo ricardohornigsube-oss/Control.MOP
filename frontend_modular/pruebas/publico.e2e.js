@@ -10,14 +10,13 @@ try {
     const response = await page.goto(new URL('publico.html',base).href,{waitUntil:'networkidle'});
     assert.equal(response.status(),200);
     await page.getByRole('heading',{name:/Una visión clara de cada proceso/}).waitFor();
-    await page.getByRole('link',{name:'Acceso privado'}).click();
-    await page.getByText('El acceso privado con usuario y contraseña aún no está habilitado.',{exact:false}).waitFor();
+    await page.getByRole('link',{name:'Acceso privado',exact:true}).click();
+    await page.getByText('El ingreso con usuario y contraseña aún no está habilitado.',{exact:false}).waitFor();
     assert.equal(await page.locator('input[type="password"]').count(),0);
+    assert.equal(await page.getByRole('link',{name:'Ver demostración actual'}).count(),0);
     const dimensiones = await page.evaluate(() => ({ancho:document.documentElement.clientWidth, contenido:document.documentElement.scrollWidth}));
     assert.ok(dimensiones.contenido <= dimensiones.ancho, 'No debe haber desbordamiento horizontal');
-    await page.getByRole('link',{name:'Ver demostración actual'}).click();
-    await page.locator('#nav button').first().waitFor({state:'attached'});
     await context.close();
   }
-  console.log('Portada pública y enlace a la demostración verificados en dos tamaños.');
+  console.log('Portada pública y estado del acceso privado verificados en dos tamaños.');
 } finally { await browser.close(); }
