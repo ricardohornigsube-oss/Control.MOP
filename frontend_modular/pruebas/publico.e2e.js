@@ -12,6 +12,14 @@ try {
     await page.getByRole('heading',{name:/Una visión clara de cada proceso/}).waitFor();
     await page.getByRole('link',{name:'Acceso privado',exact:true}).click();
     await page.getByText('El ingreso con usuario y contraseña aún no está habilitado.',{exact:false}).waitFor();
+    const detalle = page.locator('.detalle-acceso');
+    assert.equal(await detalle.evaluate(e=>e.open),false);
+    await detalle.getByText('Consultar estado del acceso privado',{exact:true}).click();
+    assert.equal(await detalle.evaluate(e=>e.open),true);
+    await detalle.getByText('¿Qué falta para ingresar?',{exact:true}).waitFor();
+    await detalle.getByText('Consultar estado del acceso privado',{exact:true}).focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await detalle.evaluate(e=>e.open),false);
     assert.equal(await page.locator('input[type="password"]').count(),0);
     assert.equal(await page.getByRole('link',{name:'Ver demostración actual'}).count(),0);
     const dimensiones = await page.evaluate(() => ({ancho:document.documentElement.clientWidth, contenido:document.documentElement.scrollWidth}));
