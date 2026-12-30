@@ -9,6 +9,7 @@ import Reportes from './Reportes.jsx';
 import ReporteCarteraLocal from './ReporteCarteraLocal.jsx';
 import RespaldoReferencia from './RespaldoReferencia.jsx';
 import TableroEtapas from './TableroEtapas.jsx';
+import IniciativasAWS from './IniciativasAWS.jsx';
 
 export default function App() {
   const [proceso,setProceso]=useState(null);
@@ -16,8 +17,8 @@ export default function App() {
   const [revisionCartera,setRevisionCartera]=useState(0);
   function volverCartera(){setProceso(null);setRevisionCartera(r=>r+1)}
   const vistaPublica=import.meta.env.VITE_GITHUB_PREVIEW === 'true';
-  const vistas=['Inicio','Cartera','Tablero por etapas','Finanzas','Reportes',...(vistaPublica?['Configuración y respaldo']:[])];
+  const vistas=['Inicio','Cartera','Tablero por etapas','Finanzas','Reportes',...(vistaPublica?['Configuración y respaldo']:[]),...(import.meta.env.AMPLIFY_BACKEND_URL?['Iniciativas AWS · prueba']:[])];
   function navegar(destino){setVista(destino);if(destino==='Cartera')setProceso(null)}
   return <div className="estructura"><aside aria-label="Navegación"><strong>MOP / SDIT</strong><p>Control de cartera</p><nav className="navegacion">{vistas.map(nombre=><button key={nombre} type="button" aria-current={vista===nombre?'page':undefined} onClick={()=>navegar(nombre)}>{nombre}</button>)}</nav>{!vistaPublica&&<p><a href="/">Volver a la aplicación actual</a></p>}</aside>
-    <main><header><h1>{proceso&&vista==='Cartera'?'Ficha 360°':vista}</h1><p>{vistaPublica?'Vista de transición: datos guardados en este navegador, sin información compartida':'Entorno local de desarrollo · solo datos ficticios'}</p>{vistaPublica&&<p><a href="/Control.MOP/">Volver al sistema de referencia</a></p>}</header>{vista==='Inicio'&&<Dashboard />}{vista==='Cartera'&&<><div hidden={Boolean(proceso)}><Cartera abrir={setProceso} revision={revisionCartera} /></div>{proceso&&(vistaPublica?<ExpedienteReferencia key={proceso.id} proceso={proceso} volver={volverCartera} />:<Expediente key={proceso.id} proceso={proceso} abrir={setProceso} volver={volverCartera} />)}</>}{vista==='Tablero por etapas'&&<TableroEtapas abrir={p=>{setProceso(p);setVista('Cartera')}}/>}{vista==='Finanzas'&&(vistaPublica?<FinanzasReferencia abrir={p=>{setProceso(p);setVista('Cartera')}}/>:<Finanzas />)}{vista==='Reportes'&&(vistaPublica?<ReporteCarteraLocal/>:<Reportes />)}{vista==='Configuración y respaldo'&&<RespaldoReferencia/>}</main></div>;
+    <main><header><h1>{proceso&&vista==='Cartera'?'Ficha 360°':vista}</h1><p>{vistaPublica?'Vista de transición: datos guardados en este navegador, sin información compartida':'Entorno de desarrollo · solo datos ficticios'}</p>{vistaPublica&&<p><a href="/Control.MOP/">Volver al sistema de referencia</a></p>}</header>{vista==='Inicio'&&<Dashboard />}{vista==='Cartera'&&<><div hidden={Boolean(proceso)}><Cartera abrir={setProceso} revision={revisionCartera} /></div>{proceso&&(vistaPublica?<ExpedienteReferencia key={proceso.id} proceso={proceso} volver={volverCartera} />:<Expediente key={proceso.id} proceso={proceso} abrir={setProceso} volver={volverCartera} />)}</>}{vista==='Tablero por etapas'&&<TableroEtapas abrir={p=>{setProceso(p);setVista('Cartera')}}/>}{vista==='Finanzas'&&(vistaPublica?<FinanzasReferencia abrir={p=>{setProceso(p);setVista('Cartera')}}/>:<Finanzas />)}{vista==='Reportes'&&(vistaPublica?<ReporteCarteraLocal/>:<Reportes />)}{vista==='Configuración y respaldo'&&<RespaldoReferencia/>}{vista==='Iniciativas AWS · prueba'&&<IniciativasAWS/>}</main></div>;
 }
