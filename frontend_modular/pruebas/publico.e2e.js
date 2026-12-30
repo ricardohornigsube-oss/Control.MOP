@@ -17,6 +17,9 @@ try {
     assert.equal(await page.getByRole('button',{name:'Ingresar'}).isDisabled(),true);
     const dimensiones = await page.evaluate(() => ({ancho:document.documentElement.clientWidth, contenido:document.documentElement.scrollWidth}));
     assert.ok(dimensiones.contenido <= dimensiones.ancho, 'No debe haber desbordamiento horizontal');
+    await page.getByRole('link',{name:'Volver al sitio público',exact:true}).click();
+    await page.getByRole('heading',{name:/Una visión clara de cada proceso/}).waitFor();
+    assert.ok(new URL(page.url()).pathname.endsWith('/publico.html'));
     await context.close();
   }
   console.log('Portada y página de ingreso bloqueada sin servidor verificadas en dos tamaños.');
