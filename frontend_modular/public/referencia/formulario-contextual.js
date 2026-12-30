@@ -44,6 +44,10 @@
     const responsables = seccion('Responsables y revisión');
     const adicionales = seccion('Evaluación y versión documental');
     if (!finanzas || !responsables || !adicionales) return;
+    const notaContrato = document.createElement('p');
+    notaContrato.className = 'ux-nota';
+    notaContrato.textContent = 'Este monto queda en la bitácora del contrato. Para generar cuotas y calcular el plan de pagos, registra también el monto, inicio y duración en Editar proceso → Implementación y contrato.';
+    finanzas.append(notaContrato);
     // Una factura antigua puede traer una referencia ajena a su tipo. No la
     // descartamos al abrir el formulario: solo se elimina por decisión explícita.
     if (registro.id && registro.type === 'Factura' && registro.sourceId) {
@@ -119,6 +123,7 @@
       const evaluacion = ['Oferta','Evaluación','Evaluación de proveedor'].includes(t);
       const version = ['Versión documental','RFI','Bases','Licitación'].includes(t);
       visible(finanzas, monto); finanzas.open = monto;
+      visible(notaContrato, t === 'Contrato');
       campo('installmentId', movimiento); campo('sourceId', movimiento && t !== 'Factura'); campo('amount', monto);
       visible(responsables, seguimiento || proveedor); responsables.open = revision;
       campo('provider', proveedor); campo('responsible', seguimiento); campo('reviewRole', revision); campo('reviewArea', revision); campo('recordStatus', seguimiento); campo('dueDate', seguimiento);
