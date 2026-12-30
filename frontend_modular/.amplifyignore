@@ -1,0 +1,6 @@
+pruebas/
+*.test.js
+.env*
+*.sqlite
+*.sqlite3
+*.db
