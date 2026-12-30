@@ -13,7 +13,11 @@
     "auth": {
       "appName": "control-mop-preview",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": true,
+        "disableSignUp": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 12,
+        "maxPasswordLength": 128
       }
     }
   }
