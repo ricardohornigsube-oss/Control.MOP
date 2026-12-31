@@ -115,6 +115,23 @@ class TestPreflightRC5(unittest.TestCase):
         copia['records'][2]['id'] = 'f1'
         self.assertEqual(previsualizar_respaldo(copia)['control_acumulado']['estado'], 'no_evaluado_ids_invalidos')
 
+    def test_detecta_documentos_invalidos_sin_exponer_contenido(self):
+        copia = copia_qa()
+        copia['processes'][0]['initiativeAttachment'] = '{"name":"iniciativa.pdf","content":"data:application/pdf;base64,YQ=="}'
+        copia['records'][1]['fileContent'] = 'data:application/pdf;base64,YQ=='
+        copia['records'][2]['recordAttachment'] = '{"name":"registro.pdf","content":"data:application/pdf;base64,%%%"}'
+        resultado = previsualizar_respaldo(copia)
+        alertas = [x for x in resultado['alertas'] if x['codigo'] == 'documento_con_contenido_invalido']
+        self.assertEqual(len(alertas), 1)
+        self.assertEqual(alertas[0]['id'], 'PG1')
+        self.assertNotIn('registro.pdf', str(resultado))
+        self.assertNotIn('base64', str(resultado))
+
+    def test_rechaza_documentos_envueltos_sin_nombre(self):
+        copia = copia_qa()
+        copia['processes'][0]['initiativeAttachment'] = '{"content":"data:application/pdf;base64,YQ=="}'
+        self.assertIn('documento_con_contenido_invalido', [x['codigo'] for x in previsualizar_respaldo(copia)['alertas']])
+
 
 if __name__ == '__main__':
     unittest.main()

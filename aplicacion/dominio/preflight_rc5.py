@@ -5,11 +5,35 @@ contenido de archivos ni nombres de servicios o personas en su informe.
 """
 from collections import Counter, defaultdict
 from datetime import date
+import base64
+import binascii
+import json
 import re
 
 FINANCIEROS = {'Factura', 'Nota de crédito', 'Pago', 'Reverso'}
 ORIGENES = {'Pago': 'Factura', 'Nota de crédito': 'Factura', 'Reverso': 'Pago'}
 MAX_ENTERO_SEGURO_JS = 9007199254740991
+
+
+def _contenido_documental_valido(valor, envuelto=False):
+    """Comprueba la integridad estructural sin incluir contenido en el informe."""
+    if envuelto:
+        try:
+            valor = json.loads(valor) if isinstance(valor, str) else valor
+        except (ValueError, TypeError):
+            return False
+        if not isinstance(valor, dict) or not isinstance(valor.get('name'), str) or not valor['name'].strip():
+            return False
+        valor = valor.get('content')
+    if not isinstance(valor, str):
+        return False
+    coincidencia = re.fullmatch(r'data:[^,]*;base64,([A-Za-z0-9+/=]+)', valor)
+    if not coincidencia:
+        return False
+    try:
+        return bool(base64.b64decode(coincidencia.group(1), validate=True))
+    except (ValueError, binascii.Error):
+        return False
 
 
 def _clave(valor):
@@ -253,6 +277,14 @@ def previsualizar_respaldo(copia):
         'adjuntos_registro': sum(bool(r.get('recordAttachment')) for r in registros),
         'versiones_con_contenido': sum(bool(r.get('fileContent')) for r in registros),
     }
+    for fila, campo, entidad, envuelto in (
+        *((p, 'initiativeAttachment', 'proceso', True) for p in procesos),
+        *((r, 'recordAttachment', 'registro', True) for r in registros),
+        *((r, 'fileContent', 'registro', False) for r in registros),
+    ):
+        valor = fila.get(campo)
+        if valor and not _contenido_documental_valido(valor, envuelto):
+            advertir('documento_con_contenido_invalido', entidad, fila.get('id') if isinstance(fila.get('id'), str) else '')
     planes = sum(len(p.get('pacPlanes')) for p in procesos if isinstance(p.get('pacPlanes'), dict))
     acumulados = _control_acumulado(registros, por_registro, por_proceso, advertir, ids_registro_invalidos)
     return {
