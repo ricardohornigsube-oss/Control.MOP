@@ -61,6 +61,48 @@ def _importe(valor):
     return numero if 0 <= numero <= MAX_ENTERO_SEGURO_JS else None
 
 
+def _validar_pac_global(copia, advertir):
+    """Cuenta y valida asignaciones sin modificar la copia ni sumar años distintos."""
+    if 'pacGlobal' not in copia:
+        advertir('presupuesto_global_no_incluido', 'presupuesto')
+        return {'incluido': False, 'asignaciones': 0, 'ajustes': 0}
+    items = copia['pacGlobal']
+    if not isinstance(items, list):
+        advertir('presupuesto_global_formato_invalido', 'presupuesto')
+        return {'incluido': True, 'asignaciones': 0, 'ajustes': 0}
+    ids, claves, ajustes = set(), set(), 0
+    for fila in items:
+        if not isinstance(fila, dict):
+            advertir('presupuesto_global_invalido', 'presupuesto')
+            continue
+        identificador = fila.get('id') if isinstance(fila.get('id'), str) else ''
+        ano, subtitulo, inicial, cambios = fila.get('ano'), fila.get('subtitulo'), _importe(fila.get('inicial')), fila.get('ajustes')
+        valido = bool(identificador.strip() and isinstance(ano, int) and not isinstance(ano, bool) and 1900 <= ano <= 2100
+                      and isinstance(subtitulo, str) and subtitulo.strip() and inicial is not None
+                      and isinstance(fila.get('referencia'), str) and isinstance(cambios, list))
+        if not valido:
+            advertir('presupuesto_global_invalido', 'presupuesto', identificador)
+            continue
+        clave = (ano, subtitulo.strip().casefold())
+        if identificador in ids or clave in claves:
+            advertir('presupuesto_global_duplicado', 'presupuesto', identificador)
+        ids.add(identificador)
+        claves.add(clave)
+        vigente = inicial
+        for cambio in cambios:
+            ajustes += 1
+            monto = cambio.get('monto') if isinstance(cambio, dict) else None
+            if (not isinstance(cambio, dict) or not isinstance(monto, int) or isinstance(monto, bool)
+                or abs(monto) > MAX_ENTERO_SEGURO_JS or not _fecha_valida(cambio.get('fecha'))
+                or not isinstance(cambio.get('referencia'), str) or not isinstance(cambio.get('responsable'), str)):
+                advertir('ajuste_presupuesto_global_invalido', 'presupuesto', identificador)
+                continue
+            vigente += monto
+        if not 0 <= vigente <= MAX_ENTERO_SEGURO_JS:
+            advertir('presupuesto_global_vigente_invalido', 'presupuesto', identificador)
+    return {'incluido': True, 'asignaciones': len(items), 'ajustes': ajustes}
+
+
 def _moneda_declarada(registro):
     moneda = registro.get('currency') or registro.get('moneda')
     if not isinstance(moneda, str):
@@ -286,11 +328,12 @@ def previsualizar_respaldo(copia):
         if valor and not _contenido_documental_valido(valor, envuelto):
             advertir('documento_con_contenido_invalido', entidad, fila.get('id') if isinstance(fila.get('id'), str) else '')
     planes = sum(len(p.get('pacPlanes')) for p in procesos if isinstance(p.get('pacPlanes'), dict))
+    pac_global = _validar_pac_global(copia, advertir)
     acumulados = _control_acumulado(registros, por_registro, por_proceso, advertir, ids_registro_invalidos)
     return {
         'procesos': len(procesos), 'registros': len(registros),
         'servicios_por_nombre_no_confirmados': len(nombres_servicio),
-        'tipos_registro': dict(sorted(tipos.items())), 'planes_pac': planes,
+        'tipos_registro': dict(sorted(tipos.items())), 'planes_pac': planes, 'presupuesto_global': pac_global,
         'documentos': documentos, 'finanzas_declaradas': totales, 'control_acumulado': acumulados,
         'alertas': alertas, 'apto_para_importar': False,
         'observacion': 'Revisión de solo lectura: los montos son declarados y no prueban pagos ni conciliación oficial.',
