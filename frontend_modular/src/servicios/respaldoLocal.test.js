@@ -14,6 +14,14 @@ test('lee procesos, registros y presupuesto en una transacción de solo lectura'
 test('conserva presupuesto vacío cuando no se ha registrado',async()=>{
   const f=fabrica(undefined);assert.deepEqual((await leerRespaldoLocal(f.factory)).pacGlobal,[]);
 });
+test('el respaldo conserva adjuntos y debe tratarse como información sensible',()=>{
+  const procesos=[{id:'A',initiativeAttachment:'archivo-iniciativa'}];
+  const registros=[{id:'R',processId:'A',fileContent:'archivo-version',recordAttachment:'archivo-registro'}];
+  const copia=crearRespaldo(procesos,registros);
+  assert.equal(copia.processes[0].initiativeAttachment,'archivo-iniciativa');
+  assert.equal(copia.records[0].fileContent,'archivo-version');
+  assert.equal(copia.records[0].recordAttachment,'archivo-registro');
+});
 test('rechaza presupuesto malformado sin generar un respaldo incompleto',async()=>{
   const f=fabrica({items:'inválido'});await assert.rejects(leerRespaldoLocal(f.factory),/validar/);assert.equal(f.cerrada(),true);
 });
