@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {backendPrueba} from '../servicios/awsPrueba.js';
+import RfiAWS from './RfiAWS.jsx';
 
 export default function IniciativasAWS() {
   const [usuario, setUsuario] = useState(null);
@@ -9,6 +10,7 @@ export default function IniciativasAWS() {
   const [ocupado, setOcupado] = useState(false);
   const [recuperar, setRecuperar] = useState(false);
   const [editando, setEditando] = useState(null);
+  const [iniciativaRfi, setIniciativaRfi] = useState(null);
   const [tokenReset, setTokenReset] = useState(() => new URLSearchParams(window.location.search).get('token') || '');
 
   async function cargar() {
@@ -52,7 +54,7 @@ export default function IniciativasAWS() {
   async function salir() {
     const {error} = await backendPrueba().auth.signOut();
     if (error) { setMensaje('No fue posible cerrar la sesión.'); return; }
-    setUsuario(null); setRegistros([]); setEditando(null); setMensaje('Sesión cerrada.');
+    setUsuario(null); setRegistros([]); setEditando(null); setIniciativaRfi(null); setMensaje('Sesión cerrada.');
   }
   async function actualizar(event) {
     event.preventDefault(); setOcupado(true); setMensaje('');
@@ -100,8 +102,8 @@ export default function IniciativasAWS() {
       <form onSubmit={cambiarClave}><label>Nueva contraseña <input type="password" name="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label><button disabled={ocupado}>Actualizar contraseña</button></form> : !usuario && recuperar ?
       <><form onSubmit={solicitarRecuperacion}><label>Correo de la cuenta de prueba <input type="email" name="email" autoComplete="email" required /></label><button disabled={ocupado}>Enviar instrucciones</button></form><button type="button" onClick={()=>{setRecuperar(false);setMensaje('')}}>Volver a ingresar</button></> : !usuario ?
       <><form onSubmit={ingresar}><label>Correo de la cuenta de prueba <input type="email" name="email" autoComplete="username" required /></label><label>Contraseña <input type="password" name="password" autoComplete="current-password" required /></label><button disabled={ocupado}>Ingresar</button></form><button type="button" onClick={()=>{setRecuperar(true);setMensaje('')}}>Crear o recuperar mi contraseña</button></> :
-      <><button type="button" onClick={salir}>Cerrar sesión de prueba</button>{editando ?
+      <><button type="button" onClick={salir}>Cerrar sesión de prueba</button>{iniciativaRfi?<RfiAWS key={iniciativaRfi.id} iniciativa={iniciativaRfi} volver={()=>setIniciativaRfi(null)}/>:<>{editando ?
         <form key={editando.id} onSubmit={actualizar}><h3>Editar iniciativa de prueba</h3><label>Nombre <input name="nombre" defaultValue={editando.nombre} maxLength={200} required /></label><label>Servicio <input name="servicio" defaultValue={editando.servicio} maxLength={200} required /></label><label>Responsable <input name="responsable" defaultValue={editando.responsable} maxLength={200} /></label><button disabled={ocupado}>Guardar cambios</button><button type="button" disabled={ocupado} onClick={()=>setEditando(null)}>Cancelar edición</button></form> :
-        <form onSubmit={guardar}><label>Nombre de la iniciativa <input name="nombre" maxLength={200} required /></label><label>Servicio <input name="servicio" maxLength={200} required /></label><label>Responsable <input name="responsable" maxLength={200} /></label><button disabled={ocupado}>Guardar iniciativa</button></form>}<h3>Mis iniciativas de prueba</h3>{registros.length ? <ul>{registros.map(r=><li key={r.id}>{r.nombre} · {r.servicio}{r.responsable ? ` · ${r.responsable}` : ''} <button type="button" disabled={ocupado} onClick={()=>{setEditando(r);setMensaje('')}} aria-label={`Editar ${r.nombre}`}>Editar</button></li>)}</ul> : <p>Aún no hay iniciativas en esta cuenta.</p>}</>}
+        <form onSubmit={guardar}><label>Nombre de la iniciativa <input name="nombre" maxLength={200} required /></label><label>Servicio <input name="servicio" maxLength={200} required /></label><label>Responsable <input name="responsable" maxLength={200} /></label><button disabled={ocupado}>Guardar iniciativa</button></form>}<h3>Mis iniciativas de prueba</h3>{registros.length ? <ul>{registros.map(r=><li key={r.id}>{r.nombre} · {r.servicio}{r.responsable ? ` · ${r.responsable}` : ''} <button type="button" disabled={ocupado} onClick={()=>{setEditando(r);setMensaje('')}} aria-label={`Editar ${r.nombre}`}>Editar</button> <button type="button" disabled={ocupado} onClick={()=>{setEditando(null);setIniciativaRfi(r);setMensaje('')}} aria-label={`RFI de ${r.nombre}`}>RFI</button></li>)}</ul> : <p>Aún no hay iniciativas en esta cuenta.</p>}</>}</>}
   </section>;
 }
