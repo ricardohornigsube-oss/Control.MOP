@@ -1,0 +1,26 @@
+name: Paridad de la vista de referencia AWS
+
+on:
+  push:
+    paths:
+      - 'vista_referencia/**'
+      - 'frontend_modular/public/referencia/**'
+      - 'frontend_modular/tests/referencia-paridad.test.js'
+      - '.github/workflows/paridad-referencia-aws.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comparar archivos preparados para AWS con la referencia
+        run: node --test frontend_modular/tests/referencia-paridad.test.js
