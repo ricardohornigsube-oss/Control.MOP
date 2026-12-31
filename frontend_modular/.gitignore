@@ -1,2 +1,4 @@
 .secrets/
 /amplify.local.json
+/dist/
+/dist-aws/

@@ -6,8 +6,8 @@
   },
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
-    "build": "pnpm build",
-    "output_directory": "dist"
+    "build": "pnpm exec vite build --outDir dist-aws",
+    "output_directory": "dist-aws"
   },
   "backend": {
     "auth": {
