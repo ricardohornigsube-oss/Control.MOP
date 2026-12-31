@@ -3,6 +3,8 @@ name: Actualizar vista React de referencia
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
       - 'frontend_modular/**'
       - '.github/workflows/publicar-react.yml'
@@ -17,6 +19,7 @@ concurrency:
 
 jobs:
   publicar:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

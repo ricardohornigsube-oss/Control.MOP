@@ -1,0 +1,24 @@
+{
+  "name": "control-mop-preview",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm exec vite build --outDir dist-aws",
+    "output_directory": "dist-aws"
+  },
+  "backend": {
+    "auth": {
+      "appName": "control-mop-preview",
+      "emailAndPassword": {
+        "enabled": true,
+        "disableSignUp": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 12,
+        "maxPasswordLength": 128
+      }
+    }
+  }
+}

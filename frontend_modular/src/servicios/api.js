@@ -1,7 +1,7 @@
 import {leerCarteraReferencia} from './carteraReferencia.js';
 
 export async function consultar(ruta) {
-  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') {
+  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true' || Boolean(import.meta.env.AMPLIFY_BACKEND_URL)) {
     const path=ruta.split('?')[0];
     if(path==='/api/processes'||path==='/api/services')return leerCarteraReferencia();
     const vacios={
@@ -18,7 +18,7 @@ export async function consultar(ruta) {
 }
 
 export async function guardar(ruta, datos) {
-  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true') throw new Error('La vista pública no permite guardar datos.');
+  if (import.meta.env.VITE_GITHUB_PREVIEW === 'true' || Boolean(import.meta.env.AMPLIFY_BACKEND_URL)) throw new Error('Esta vista de referencia es de solo lectura. Usa la interfaz anterior para registrar datos locales.');
   const incierto = 'No se pudo confirmar el resultado. Revisa el registro antes de volver a enviarlo.';
   let respuesta;
   try {

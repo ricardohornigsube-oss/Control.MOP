@@ -1,6 +1,10 @@
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  base: process.env.VITE_GITHUB_PREVIEW === 'true' ? '/Control.MOP/' : '/modular/',
+  base: process.env.AMPLIFY_BACKEND_URL ? '/' : (process.env.VITE_GITHUB_PREVIEW === 'true' ? '/Control.MOP/' : '/modular/'),
+  define: {
+    'import.meta.env.AMPLIFY_BACKEND_URL': JSON.stringify(process.env.AMPLIFY_BACKEND_URL ?? ''),
+    'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': JSON.stringify(process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''),
+  },
   esbuild: {jsx: 'automatic'}
 });

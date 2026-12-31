@@ -1,0 +1,26 @@
+/* Paneles calculados desde la cartera local filtrada; no representan cifras oficiales. */
+(()=>{
+ function nodo(tag,contenido){const e=document.createElement(tag);e.textContent=contenido;return e}
+ function tarjeta(titulo,valor){const e=document.createElement('article');e.className='card';e.append(nodo('span',titulo),nodo('strong',valor));return e}
+ function dinero(n){return new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(n)}
+ function panelFinanzas(lista){
+  const panel=document.createElement('section');panel.className='panel';panel.id='panel-financiero-control';
+  panel.append(nodo('h3','Control financiero por proceso'),nodo('p','Importes internos en CLP para procesos con ID de licitación y monto contractual registrado. No equivalen a pagos oficiales ni consideran automáticamente modificaciones contractuales.'));
+  const incluidos=[],excluidos=[];
+  for(const p of lista){const monto=Number(p.contractAmount);const movimientos=records.filter(r=>r.processId===p.id&&['Factura','Nota de crédito','Pago','Reverso'].includes(r.type));const invalidos=movimientos.some(r=>r.amount==null||String(r.amount).trim()===''||!Number.isSafeInteger(Number(r.amount))||Number(r.amount)<0);if(!String(p.mp||'').trim()||p.contractAmount==null||String(p.contractAmount).trim()===''||!Number.isSafeInteger(monto)||monto<0||invalidos){excluidos.push(p);continue}const f=calculateFinancialSummary(p.id);if(![f.net,f.paid,f.balance].every(Number.isSafeInteger)){excluidos.push(p);continue}incluidos.push({p,monto,...f})}
+  const totales=incluidos.reduce((a,x)=>({monto:a.monto+x.monto,net:a.net+x.net,paid:a.paid+x.paid,balance:a.balance+x.balance}),{monto:0,net:0,paid:0,balance:0});
+  if(!Object.values(totales).every(Number.isSafeInteger)){panel.append(nodo('p','Los importes superan el rango seguro de cálculo; revisa el detalle por proceso.'));return panel}
+  panel.append(nodo('p',`${incluidos.length} procesos incluidos · ${excluidos.length} excluidos por licitación, monto o movimientos no válidos. Corte: ${new Date().toLocaleString('es-CL')}.`));
+  const tarjetas=document.createElement('div');tarjetas.className='cards';for(const [t,k] of [['Monto contractual registrado','monto'],['Facturado neto','net'],['Pagado neto','paid'],['Saldo facturado','balance']])tarjetas.append(tarjeta(t,dinero(totales[k])));panel.append(tarjetas);
+  panel.append(nodo('p','Saldo facturado = facturas − notas de crédito − pagos + reversos. No equivale al saldo contractual ni al devengo.'));
+  const tabla=document.createElement('table'),cab=document.createElement('tr');for(const t of ['Servicio / proceso','Licitación','Monto registrado','Facturado neto','Pagado neto','Saldo facturado','Detalle'])cab.append(nodo('th',t));const head=document.createElement('thead');head.append(cab);tabla.append(head);const body=document.createElement('tbody');
+  for(const x of incluidos){const fila=document.createElement('tr');for(const v of [`${x.p.serviceKey||'Sin servicio'} · ${x.p.name}`,x.p.mp,dinero(x.monto),dinero(x.net),dinero(x.paid),dinero(x.balance)])fila.append(nodo('td',v));const td=document.createElement('td'),b=nodo('button','Abrir finanzas');b.type='button';b.dataset.act='finance';b.dataset.id=x.p.id;td.append(b);fila.append(td);body.append(fila)}tabla.append(body);const wrap=document.createElement('div');wrap.className='tablewrap';wrap.append(tabla);if(incluidos.length)panel.append(wrap);else panel.append(nodo('p','No hay procesos con datos suficientes para este filtro.'));return panel;
+ }
+ function panelContinuidad(lista){
+  const panel=document.createElement('section');panel.className='panel';panel.id='panel-continuidad-control';panel.append(nodo('h3','Control de continuidad'),nodo('p','La existencia de un proceso sucesor no asegura cobertura ni prórroga. Revisa fechas y decisiones en cada expediente.'));
+  const recurrentes=lista.filter(p=>p.recurrent==='Sí'),sinFecha=recurrentes.filter(p=>!p.endDate),vencidos=recurrentes.filter(p=>p.endDate&&calculateContractDaysRemaining(p.endDate)<0),riesgo=recurrentes.filter(p=>p.endDate&&!p.successor&&calculateContractDaysRemaining(p.endDate)>=0&&calculateContractDaysRemaining(p.endDate)<=(p.leadDays==null||String(p.leadDays).trim()===''?180:Number(p.leadDays)));
+  const cards=document.createElement('div');cards.className='cards';for(const [t,n] of [['Recurrentes',recurrentes.length],['Sin fecha de término',sinFecha.length],['Vencidos',vencidos.length],['Próximos sin sucesor',riesgo.length]])cards.append(tarjeta(t,String(n)));panel.append(cards);panel.append(nodo('p','Los grupos pueden superponerse. Las alertas se calculan con la fecha del navegador y la anticipación registrada; no son plazos legales.'));return panel;
+ }
+ function mostrar(){if(typeof view==='undefined'||typeof selected==='undefined'||selected)return;const app=document.querySelector('#app');if(!app)return;if(view==='Finanzas'&&!document.querySelector('#panel-financiero-control'))app.prepend(panelFinanzas(filtered()));if(view==='Contratos y Continuidad'&&!document.querySelector('#panel-continuidad-control'))app.prepend(panelContinuidad(filtered()))}
+ new MutationObserver(mostrar).observe(document.body,{childList:true,subtree:true});mostrar();
+})();
