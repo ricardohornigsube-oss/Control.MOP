@@ -66,11 +66,27 @@ try {
   const cambioDenegado=await fetch(rutaPerfil,{method:'POST',headers,body:JSON.stringify({perfil:'consulta'})});assert.equal(cambioDenegado.status,403);
   console.log('AWS preview: adaptador de función, sesión, permisos, invitación, cambio de perfil y auditoría: OK. Envío de correo simulado.');
 } finally {
-  if(servidor) await new Promise(resolve=>servidor.close(resolve));
-  if(!idInvitado) {const r=await admin.listUsers({search:{field:'email',value:emailInvitado}});idInvitado=r.data?.users?.find(u=>u.email===emailInvitado)?.id;}
-  if(idSolicitud) {await pool.query('DELETE FROM public.procesamiento_invitaciones WHERE solicitud_id=$1',[idSolicitud]);await pool.query('DELETE FROM public.solicitudes_invitacion WHERE id=$1 AND solicitada_por=$2',[idSolicitud,idAdmin]);}
-  if(idAdmin && idInvitado) await pool.query('DELETE FROM public.auditoria_cambios_perfiles WHERE actor_id=$1 AND usuario_id=$2',[idAdmin,idInvitado]);
-  for(const id of [idInvitado,idAdmin].filter(Boolean)) {await pool.query('DELETE FROM public.perfiles_cuenta WHERE user_id=$1',[id]);const r=await admin.deleteUser({userId:id});if(r.error) throw new Error('No se pudo limpiar una cuenta sintética.');}
-  await pool.end();
-  console.log('Cuentas y registros sintéticos limpiados.');
+  const fallos=[];
+  const intentar=async(nombre,accion)=>{try {await accion();} catch {fallos.push(nombre);}};
+  if(servidor) await intentar('servidor local',()=>new Promise((resolve,reject)=>servidor.close(err=>err?reject(err):resolve())));
+  // Buscar por los correos exactos de esta ejecución incluso si la respuesta de
+  // creación se perdió; la limpieza no depende de que una consulta SQL funcione.
+  let encontrados=[];
+  await intentar('consulta de cuentas sintéticas',async()=>{
+    const listado=aws('amplifygen3','backend','user','list');
+    if(!Array.isArray(listado.Items) || (typeof listado.Total==='number' && listado.Total>listado.Items.length)) throw Error('Listado incompleto');
+    encontrados=listado.Items.filter(u=>[emailAdmin,emailInvitado].includes(u.Email));
+    idAdmin ||= encontrados.find(u=>u.Email===emailAdmin)?.Id;
+    idInvitado ||= encontrados.find(u=>u.Email===emailInvitado)?.Id;
+  });
+  if(idSolicitud && idAdmin) {
+    await intentar('procesamiento de prueba',()=>pool.query('DELETE FROM public.procesamiento_invitaciones WHERE solicitud_id=$1',[idSolicitud]));
+    await intentar('solicitud de prueba',()=>pool.query('DELETE FROM public.solicitudes_invitacion WHERE id=$1 AND solicitada_por=$2',[idSolicitud,idAdmin]));
+  }
+  if(idAdmin && idInvitado) await intentar('auditoría de prueba',()=>pool.query('DELETE FROM public.auditoria_cambios_perfiles WHERE actor_id=$1 AND usuario_id=$2',[idAdmin,idInvitado]));
+  for(const id of [idInvitado,idAdmin].filter(Boolean)) await intentar(`perfil sintético ${id}`,()=>pool.query('DELETE FROM public.perfiles_cuenta WHERE user_id=$1',[id]));
+  for(const u of encontrados) await intentar(`cuenta sintética ${u.Email}`,async()=>{aws('amplifygen3','backend','user','delete','--email',u.Email,'--yes');});
+  await intentar('conexión de prueba',()=>pool.end());
+  if(fallos.length) throw new Error(`Revisar limpieza de prueba (${emailAdmin}, ${emailInvitado}): ${fallos.join(', ')}`);
+  console.log(`Cuentas y registros sintéticos limpiados: ${emailAdmin}, ${emailInvitado}.`);
 }
