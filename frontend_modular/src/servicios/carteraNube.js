@@ -35,6 +35,9 @@ function tabla(tipo) {
 export async function listarCarteraNube(cliente, tipo) {
   const {data,error} = await cliente.from(tabla(tipo)).select('owner_id,id,datos,version,actualizado_en');
   if (error || !Array.isArray(data)) throw new Error('No fue posible consultar la cartera en AWS.');
+  // La API limita una lectura a 1.000 filas. Nunca presentar el máximo como
+  // cartera completa: las operaciones de sincronización podrían borrar datos.
+  if (data.length >= 1000) throw new Error('La cartera es demasiado grande para consultarla completa de forma segura.');
   return data;
 }
 

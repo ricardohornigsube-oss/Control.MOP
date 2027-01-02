@@ -36,6 +36,11 @@ test('la lista no presenta errores de servicio como cartera vacía', async () =>
   await assert.rejects(listarCarteraNube(cliente,'proceso'),/No fue posible consultar/);
 });
 
+test('la lista no presenta el límite de la API como una cartera completa', async () => {
+  const cliente={from(){return {select:async()=>({data:Array.from({length:1000},(_,id)=>({id})),error:null})}}};
+  await assert.rejects(listarCarteraNube(cliente,'proceso'),/demasiado grande/);
+});
+
 test('eliminar exige propietario, id y versión, y falla si la versión cambió', async () => {
   const filtros=[];
   const consulta={eq(c,v){filtros.push([c,v]);return this;},select:async()=>({data:[],error:null})};
