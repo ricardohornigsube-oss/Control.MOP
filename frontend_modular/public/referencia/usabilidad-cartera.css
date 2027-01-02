@@ -1,0 +1,35 @@
+.ux-aviso,.ux-proximo-paso,.ux-guia{background:#eef6fb;border:1px solid #c6dfe9;border-left:4px solid #0069b4;border-radius:8px;padding:1rem;margin:.75rem 0;color:#173750}
+.ux-proximo-paso p,.ux-guia p{margin:.5rem 0}.ux-guia ol{margin:.5rem 0;padding-left:1.3rem}.ux-guia li{margin:.3rem 0}.ux-nota{font-size:.9rem;color:#425c6e}
+.ux-tabla-ayuda{display:none;margin:.5rem 0;color:#425c6e;font-size:.9rem}.tablewrap:focus-visible{outline:3px solid #e0701e;outline-offset:3px}
+.ux-error-campo{display:block;color:#a01e16;font-weight:600;margin-top:.25rem}[aria-invalid="true"]{border-color:#a01e16!important}
+.ux-plan-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem;margin:1rem 0}.ux-plan-lista>div{background:#f6f9fb;border:1px solid #d9e1e8;border-radius:6px;padding:.7rem}.ux-plan-lista dt{color:#425c6e;font-size:.86rem}.ux-plan-lista dd{margin:.3rem 0 0;font-weight:600}.ux-plan-detalle{margin:.75rem 0}.ux-plan-detalle summary{cursor:pointer;color:#005ea8;font-weight:600;padding:.6rem 0}.ux-sin-datos{display:block;color:#425c6e;margin-top:.35rem}
+.ux-filtros-activos{background:#eef6fb;border-radius:6px;color:#173750;padding:.65rem .8rem;margin:.75rem 0 0}.ux-dependencia-financiera{display:block;color:#8a430d;background:#fff6eb;border-left:3px solid #e0701e;padding:.5rem;margin-top:.4rem}
+.ux-busqueda-cartera{display:grid;gap:.3rem;margin-bottom:.9rem;max-width:38rem}.ux-busqueda-cartera span{font-weight:600}.ux-busqueda-cartera small{color:#425c6e}
+.ux-backup-paso{border-top:1px solid #d9e1e8;margin-top:1rem;padding-top:.4rem}.ux-backup-paso h4{margin:.6rem 0}.ux-backup-paso label{display:grid;gap:.35rem;margin:.75rem 0}.ux-backup-paso button{margin:.3rem .45rem .3rem 0}.ux-backup-paso #backup-preview:not(:empty){background:#eef6fb;border-left:3px solid #0069b4;padding:.7rem}.ux-backup-opciones{border-top:1px solid #d9e1e8;margin-top:1rem;padding-top:1rem}.ux-backup-opciones summary{cursor:pointer;color:#005ea8;font-weight:600}
+.ux-movimientos-financieros .ux-relacion{display:block;margin-top:.35rem;color:#005ea8;background:#f6f9fb;font-size:.88rem}
+.ux-revision-plan{margin-top:1rem;padding:.9rem;border-left:4px solid #006fb3;background:#f2f7fa;border-radius:.35rem}.ux-revision-plan ul{margin:.5rem 0;padding-left:1.3rem}.ux-revision-plan li{margin:.25rem 0}
+.ux-revision-movimientos{margin:1rem 0;padding:.9rem;border:1px solid #d9e1e8;border-radius:.5rem;background:#f7f9fb}.ux-revision-movimientos ul{padding-left:1.3rem}.ux-revision-movimientos li{margin:.6rem 0;overflow-wrap:anywhere}.ux-revision-movimientos button{margin-left:.25rem}
+.ux-accesos-pago{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}.ux-accesos-pago p{flex-basis:100%;margin:.2rem 0 0}.ux-accesos-pago button:disabled{opacity:.6;cursor:not-allowed}
+.ux-contexto-financiero:not(:empty){margin:.75rem 0;padding:.75rem;border-left:4px solid #006fb3;background:#f2f7fa;border-radius:.35rem;overflow-wrap:anywhere}.ux-contexto-financiero p{margin:.35rem 0}
+.ux-ruta-lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;list-style:none;padding:0;margin:1rem 0 0}.ux-ruta-lista li{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;padding:.85rem;border:1px solid #d9e1e8;border-radius:.5rem;background:#f7f9fb;min-width:0;overflow-wrap:anywhere}.ux-ruta-lista li span{font-size:.9rem;color:#34495e}.ux-ruta-lista button{margin-top:auto}
+.ux-carga-documental{border:1px solid #d9e1e8;border-radius:8px;padding:.8rem;margin:1rem 0}.ux-carga-documental summary{cursor:pointer;color:#005ea8;font-weight:600;padding:.3rem 0}.ux-carga-documental form{margin-top:1rem}.ux-filtros-documentos{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end;margin:1rem 0}.ux-filtros-documentos [role="status"]{flex-basis:100%;margin:0;color:#425c6e}
+.ux-validaciones-guia{background:#eef6fb;border:1px solid #c6dfe9;border-radius:8px;padding:1rem;margin:1rem 0}.ux-validaciones-resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.7rem}.ux-validaciones-tarjeta{background:white;border:1px solid #d9e1e8;border-radius:6px;padding:.75rem}.ux-validaciones-tarjeta p{margin:.4rem 0}.ux-validacion-accion{margin:.35rem}.ux-filtro-validaciones{margin:1rem 0;max-width:25rem}.ux-filtro-validaciones label{display:grid;gap:.3rem}.ux-validaciones-tabla tr[hidden]{display:none!important}
+.ux-filtro-bitacora{background:#f6f9fb;border:1px solid #d9e1e8;border-radius:8px;padding:1rem;margin:1rem 0}.ux-bitacora-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;margin:.7rem 0}.ux-bitacora-campos label{display:grid;gap:.3rem}.ux-bitacora-fechas summary{cursor:pointer;color:#005ea8;font-weight:600;padding:.3rem 0}.ux-bitacora-acciones{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin-top:.7rem}.ux-bitacora-acciones p{margin:0}.ux-bitacora-tabla tr[hidden]{display:none!important}
+.ux-ir-cronograma{margin:.3rem .5rem}
+.ux-editar-identificador{margin:.3rem .5rem .3rem 0}.ux-acciones-etapa{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:.4rem 0 .8rem}.ux-acciones-etapa small{flex-basis:100%;color:#425c6e}.ux-docs-implementacion li button{margin:.3rem .4rem .3rem 0}
+/* El acceso rápido PAC es navegación de contenido, no el menú lateral. */
+nav.ux-pac-guia{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.75rem 1rem;margin:0 0 1rem;min-height:0}
+nav.ux-pac-guia strong{margin-right:.25rem;color:#173b58}
+nav.ux-pac-guia button{background:#f4f8fb;color:#005a9c;border:1px solid #a9c1d2;padding:.45rem .8rem;min-height:40px;text-align:center;font-weight:600}
+nav.ux-pac-guia button:hover{background:#e5f1f9}
+nav.ux-pac-guia [role=status]:empty{display:none}
+nav.ux-pac-guia [role=status]:not(:empty){flex-basis:100%}
+@media(max-width:700px){
+ .ux-tabla-ayuda{display:block}.ux-proximo-paso button{width:100%}.ux-tabla-vacia table{min-width:0}.ux-tabla-vacia thead{display:none}.ux-tabla-vacia td{white-space:normal}
+ .ux-cartera-movil table,.ux-cartera-movil tbody,.ux-cartera-movil tr,.ux-cartera-movil td{display:block;width:100%;min-width:0}
+ .ux-cartera-movil thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .ux-cartera-movil tr{border:1px solid #d9e1e8;border-radius:8px;margin:.6rem 0;overflow:hidden}
+ .ux-cartera-movil td{padding:.5rem .75rem;border-bottom:1px solid #edf1f4}
+ .ux-cartera-movil td::before{content:attr(data-label);display:block;font-size:.76rem;color:#425c6e;font-weight:600;margin-bottom:.2rem}
+ .ux-cartera-movil td:last-child{border-bottom:0}.ux-cartera-movil td:last-child button{width:100%}
+}

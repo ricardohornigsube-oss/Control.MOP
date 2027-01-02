@@ -17,6 +17,13 @@
 .ux-filtro-bitacora{background:#f6f9fb;border:1px solid #d9e1e8;border-radius:8px;padding:1rem;margin:1rem 0}.ux-bitacora-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.7rem;margin:.7rem 0}.ux-bitacora-campos label{display:grid;gap:.3rem}.ux-bitacora-fechas summary{cursor:pointer;color:#005ea8;font-weight:600;padding:.3rem 0}.ux-bitacora-acciones{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin-top:.7rem}.ux-bitacora-acciones p{margin:0}.ux-bitacora-tabla tr[hidden]{display:none!important}
 .ux-ir-cronograma{margin:.3rem .5rem}
 .ux-editar-identificador{margin:.3rem .5rem .3rem 0}.ux-acciones-etapa{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:.4rem 0 .8rem}.ux-acciones-etapa small{flex-basis:100%;color:#425c6e}.ux-docs-implementacion li button{margin:.3rem .4rem .3rem 0}
+/* El acceso rápido PAC es navegación de contenido, no el menú lateral. */
+nav.ux-pac-guia{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.75rem 1rem;margin:0 0 1rem;min-height:0}
+nav.ux-pac-guia strong{margin-right:.25rem;color:#173b58}
+nav.ux-pac-guia button{background:#f4f8fb;color:#005a9c;border:1px solid #a9c1d2;padding:.45rem .8rem;min-height:40px;text-align:center;font-weight:600}
+nav.ux-pac-guia button:hover{background:#e5f1f9}
+nav.ux-pac-guia [role=status]:empty{display:none}
+nav.ux-pac-guia [role=status]:not(:empty){flex-basis:100%}
 @media(max-width:700px){
  .ux-tabla-ayuda{display:block}.ux-proximo-paso button{width:100%}.ux-tabla-vacia table{min-width:0}.ux-tabla-vacia thead{display:none}.ux-tabla-vacia td{white-space:normal}
  .ux-cartera-movil table,.ux-cartera-movil tbody,.ux-cartera-movil tr,.ux-cartera-movil td{display:block;width:100%;min-width:0}
