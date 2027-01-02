@@ -5,8 +5,14 @@ function validarJson(valor, visitados = new WeakSet()) {
   if (typeof valor === 'number' && Number.isFinite(valor)) return;
   if (typeof valor !== 'object' || visitados.has(valor)) throw new Error('La información debe ser JSON válido, sin archivos ni referencias circulares.');
   if (!Array.isArray(valor) && Object.getPrototypeOf(valor) !== Object.prototype) throw new Error('Los archivos no pueden guardarse en la cartera de prueba.');
-  if (Object.getOwnPropertySymbols(valor).length || (Array.isArray(valor) && Array.from({length:valor.length},(_,i)=>i).some(i=>!Object.hasOwn(valor,i))))
+  if (Object.getOwnPropertySymbols(valor).length) throw new Error('La información debe ser JSON válido, sin archivos ni referencias circulares.');
+  if (Array.isArray(valor)) {
+    if (valor.length > 100000) throw new Error('La lista es demasiado grande para guardarla.');
+    for (let i=0;i<valor.length;i++) if (!Object.hasOwn(valor,i)) throw new Error('La información debe ser JSON válido, sin archivos ni referencias circulares.');
+    if (Object.keys(valor).some(k=>!/^(0|[1-9]\d*)$/.test(k) || Number(k)>=valor.length)) throw new Error('La información debe ser JSON válido, sin archivos ni referencias circulares.');
+  } else if (Object.values(Object.getOwnPropertyDescriptors(valor)).some(d=>!d.enumerable || !Object.hasOwn(d,'value'))) {
     throw new Error('La información debe ser JSON válido, sin archivos ni referencias circulares.');
+  }
   visitados.add(valor);
   for (const entrada of Object.values(valor)) validarJson(entrada, visitados);
   visitados.delete(valor);
@@ -53,4 +59,15 @@ export async function actualizarCarteraNube(cliente, tipo, original, datos) {
   if (error || !Array.isArray(data)) throw new Error('No se pudo confirmar el guardado; revisa la cartera antes de reintentar.');
   if (data.length !== 1) throw new Error('El registro cambió o ya no tienes permiso; actualiza la lista antes de guardar.');
   return data[0];
+}
+
+// La eliminación exige la versión leída y nunca borra por lote ni en cascada.
+// Los procesos con registros asociados son rechazados por la base de datos.
+export async function eliminarCarteraNube(cliente, tipo, original) {
+  const nombreTabla = tabla(tipo);
+  if (!original || typeof original.owner_id !== 'string' || !original.owner_id || typeof original.id !== 'string' || !original.id || typeof original.version !== 'string' || !original.version)
+    throw new Error('Actualiza la lista antes de eliminar.');
+  const {data,error} = await cliente.from(nombreTabla).delete().eq('owner_id',original.owner_id).eq('id',original.id).eq('version',original.version).select('id');
+  if (error || !Array.isArray(data)) throw new Error('No se pudo eliminar el registro. Revisa sus antecedentes y vuelve a consultar.');
+  if (data.length !== 1) throw new Error('El registro cambió o ya no tienes permiso; actualiza la lista antes de eliminar.');
 }

@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import pg from 'pg';
 import {createClient} from '@aws-amplifygen3/backend-client-js';
 import {createServerAdmin} from '@aws-amplifygen3/auth-js/server';
-import {crearCarteraNube,actualizarCarteraNube,listarCarteraNube} from '../../frontend_modular/src/servicios/carteraNube.js';
+import {crearCarteraNube,actualizarCarteraNube,listarCarteraNube,eliminarCarteraNube} from '../../frontend_modular/src/servicios/carteraNube.js';
 
 if(process.env.CONFIRMAR_QA_AWS!=='preview-control-mop') throw new Error('Solo se permite la prueba aislada de preview.');
 const aws=(...cmd)=>JSON.parse(execFileSync('aws',[...cmd,'--app','control-mop-preview','--env','preview','--region','us-east-2','--output','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
@@ -67,6 +67,10 @@ try {
   const revocado=await b.from('iniciativas_prueba').select('id').eq('id',rowId);assert.ifError(revocado.error);assert.deepEqual(revocado.data,[]);
   for(const [tabla,id] of [['cartera_procesos_nube',procesoNube],['cartera_registros_nube',registroNube]]){const r=await b.from(tabla).select('id').eq('id',id);assert.ifError(r.error);assert.deepEqual(r.data,[]);}
   const confirmacion=await a.from('iniciativas_prueba').select('nombre').eq('id',rowId).single();assert.ifError(confirmacion.error);assert.equal(confirmacion.data.nombre,`QA ${nonce}`);
+  await assert.rejects(eliminarCarteraNube(a,'proceso',proceso),/cambió o ya no tienes permiso/);
+  await assert.rejects(eliminarCarteraNube(a,'proceso',guardado),/No se pudo eliminar/);
+  await eliminarCarteraNube(a,'registro',registro);
+  await eliminarCarteraNube(a,'proceso',guardado);
   console.log('AWS preview: cartera entre dos sesiones, conflicto de versiones, propietario, administrador, revocación, otros usuarios y anónimo: OK; sin edición ajena.');
 } finally {
   if(usuarios[0]?.id){
