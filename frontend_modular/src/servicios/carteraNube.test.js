@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {listarCarteraNube,crearCarteraNube,actualizarCarteraNube,eliminarCarteraNube} from './carteraNube.js';
+import {listarCarteraNube,crearCarteraNube,actualizarCarteraNube,eliminarCarteraNube,aplicarLoteCarteraNube} from './carteraNube.js';
 
 test('crear no acepta propietario enviado y vincula registros al proceso', async () => {
   let fila;
@@ -43,4 +43,22 @@ test('eliminar exige propietario, id y versión, y falla si la versión cambió'
   await assert.rejects(eliminarCarteraNube(cliente,'proceso',{id:'p',owner_id:'u',version:'v1'}),/cambió o ya no tienes permiso/);
   assert.deepEqual(filtros,[['owner_id','u'],['id','p'],['version','v1']]);
   await assert.rejects(eliminarCarteraNube(cliente,'proceso',{id:'p',owner_id:'u'}),/Actualiza la lista/);
+});
+
+test('un lote envía operaciones sin propietario y confirma cada resultado', async () => {
+  const version='11111111-1111-4111-8111-111111111111';
+  const cliente={async rpc(nombre,{lote}){
+    assert.equal(nombre,'cartera_aplicar_lote');
+    assert.equal(Object.hasOwn(lote[0],'owner_id'),false);
+    return {data:lote.map(x=>({id:x.id,tipo:x.tipo,version})),error:null};
+  }};
+  const resultado=await aplicarLoteCarteraNube(cliente,[{tipo:'proceso',accion:'crear',id:'p',owner_id:'otro',datos:{id:'p'}},{tipo:'registro',accion:'eliminar',id:'r',version}]);
+  assert.equal(resultado.length,2);
+});
+
+test('un lote no acepta versiones inválidas, archivos ni respuestas incompletas', async () => {
+  const cliente={async rpc(){return {data:[],error:null}}};
+  await assert.rejects(aplicarLoteCarteraNube(cliente,[{tipo:'proceso',accion:'editar',id:'p',version:'vieja',datos:{id:'p'}}]),/Actualiza/);
+  await assert.rejects(aplicarLoteCarteraNube(cliente,[{tipo:'proceso',accion:'crear',id:'p',datos:{id:'p',archivo:new Date()}}]),/archivos/);
+  await assert.rejects(aplicarLoteCarteraNube(cliente,[{tipo:'proceso',accion:'crear',id:'p',datos:{id:'p'}}]),/confirmar/);
 });

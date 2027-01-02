@@ -71,3 +71,36 @@ export async function eliminarCarteraNube(cliente, tipo, original) {
   if (error || !Array.isArray(data)) throw new Error('No se pudo eliminar el registro. Revisa sus antecedentes y vuelve a consultar.');
   if (data.length !== 1) throw new Error('El registro cambió o ya no tienes permiso; actualiza la lista antes de eliminar.');
 }
+
+// Ejecuta el conjunto completo en una transacción del servidor. Nunca acepta
+// propietarios del navegador ni reintenta automáticamente una respuesta incierta.
+export async function aplicarLoteCarteraNube(cliente, operaciones) {
+  if (!Array.isArray(operaciones) || operaciones.length < 1 || operaciones.length > 100)
+    throw new Error('Selecciona entre 1 y 100 operaciones.');
+  const lote = operaciones.map(operacion => {
+    if (!operacion || typeof operacion !== 'object' || Array.isArray(operacion)) throw new Error('Operación no válida.');
+    const {tipo, accion, id, version, datos} = operacion;
+    tabla(tipo);
+    if (!['crear','editar','eliminar'].includes(accion) || typeof id !== 'string' || !id.trim() || id.length > 200)
+      throw new Error('Operación no válida.');
+    const item = {tipo, accion, id};
+    if (accion !== 'crear') {
+      if (typeof version !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(version))
+        throw new Error('Actualiza la lista antes de guardar.');
+      item.version = version;
+    }
+    if (accion !== 'eliminar') {
+      validarDatos(datos, tipo === 'registro');
+      if (datos.id !== id) throw new Error('El identificador no coincide.');
+      item.datos = datos;
+    }
+    return item;
+  });
+  if (new TextEncoder().encode(JSON.stringify(lote)).length > 1000000) throw new Error('El lote es demasiado grande.');
+  const {data,error} = await cliente.rpc('cartera_aplicar_lote',{lote});
+  if (error || !Array.isArray(data) || data.length !== lote.length)
+    throw new Error('No se pudo confirmar el guardado completo. Actualiza la cartera antes de reintentar.');
+  if (data.some((resultado, indice) => resultado?.id !== lote[indice].id || resultado?.tipo !== lote[indice].tipo || typeof resultado?.version !== 'string'))
+    throw new Error('No se pudo confirmar el guardado completo. Actualiza la cartera antes de reintentar.');
+  return data;
+}
