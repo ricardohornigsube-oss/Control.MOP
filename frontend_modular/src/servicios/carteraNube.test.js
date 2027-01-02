@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {listarCarteraNube,crearCarteraNube,actualizarCarteraNube} from './carteraNube.js';
+
+test('crear no acepta propietario enviado y vincula registros al proceso', async () => {
+  let fila;
+  const cliente={from(nombre){
+    assert.equal(nombre,'cartera_registros_nube');
+    return {insert(x){fila=x;return {select(){return {single:async()=>({data:{id:'r'},error:null})};}};}};
+  }};
+  await crearCarteraNube(cliente,'registro',{id:'r',processId:'p',owner_id:'no-confiable'});
+  assert.equal(fila.proceso_id,'p');assert.equal('owner_id' in fila,false);
+});
+
+test('rechaza archivos, ciclos y datos incompletos antes de enviar', async () => {
+  const cliente={from(){throw Error('no debe llamar');}};
+  const ciclo={id:'p'};ciclo.referencia=ciclo;
+  await assert.rejects(crearCarteraNube(cliente,'proceso',ciclo),/JSON válido/);
+  await assert.rejects(crearCarteraNube(cliente,'proceso',{id:'p',archivo:new Date()}),/archivos/);
+  await assert.rejects(crearCarteraNube(cliente,'registro',{id:'r'}),/proceso válido/);
+  await assert.rejects(crearCarteraNube(cliente,'proceso',{id:'p',valores:Array(1)}),/JSON válido/);
+});
+
+test('una edición filtra propietario, identificador y versión; no oculta conflictos', async () => {
+  const filtros=[];
+  const consulta={eq(c,v){filtros.push([c,v]);return this;},select:async()=>({data:[],error:null})};
+  const cliente={from(){return {update(){return consulta;}}}};
+  await assert.rejects(actualizarCarteraNube(cliente,'proceso',{id:'p',owner_id:'u',version:'v1'},{id:'p',name:'QA'}),/cambió o ya no tienes permiso/);
+  assert.deepEqual(filtros,[['owner_id','u'],['id','p'],['version','v1']]);
+});
+
+test('la lista no presenta errores de servicio como cartera vacía', async () => {
+  const cliente={from(){return {select:async()=>({data:null,error:{}})}}};
+  await assert.rejects(listarCarteraNube(cliente,'proceso'),/No fue posible consultar/);
+});

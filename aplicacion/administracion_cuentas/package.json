@@ -1,0 +1,15 @@
+{
+  "name": "control-mop-administracion-cuentas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@aws-amplifygen3/db-js": "1.0.0",
+    "pg": "8.23.1"
+  }
+}
