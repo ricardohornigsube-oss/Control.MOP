@@ -149,7 +149,7 @@
     const aviso = panel?.querySelector('.notice');
     if (!panel || !fila || !etiqueta || !exportar || !restaurar || !recuperar || !previa || !aviso) return;
     const guardar = crear('div', 'ux-backup-paso');
-    guardar.append(crear('h4', '', '1. Guardar una copia'), crear('p', '', 'Descarga el respaldo antes de cambiar de equipo o restaurar datos.'), exportar);
+    guardar.append(crear('h4', '', '1. Guardar una copia'), crear('p', '', 'Descarga el respaldo antes de cambiar de equipo o restaurar datos.'), crear('p', 'ux-nota', 'Incluye procesos, registros, archivos adjuntos guardados en ellos y presupuesto PAC global de este navegador. No incluye archivos externos ni datos de la aplicación conectada de prueba. La copia puede contener información sensible; guárdala en un lugar seguro.'), exportar);
     const importar = crear('div', 'ux-backup-paso');
     importar.append(crear('h4', '', '2. Revisar o restaurar una copia'), aviso);
     importar.append(crear('p', '', 'Selecciona un JSON para ver su contenido. Restaurar reemplaza la información; la opción QA solo agrega ejemplos ficticios compatibles.'));
@@ -802,6 +802,48 @@
   function mejorarPantalla() {
     const app = document.querySelector('#app');
     if (!app) return;
+    if (!selected && view === 'PAC y presupuesto' && app.querySelector('#pac-ano')) {
+      const sinPlanes = [...app.querySelectorAll('td')].some(celda => celda.textContent.trim() === 'Sin planes para los filtros seleccionados.');
+      if (sinPlanes) {
+        const aviso = crear('p', 'notice ux-pac-sin-datos', 'No hay planes para el año y los filtros seleccionados. Los ceros de los totales y tablas son sumas vacías, no confirman un presupuesto ni pagos de $0.');
+        aviso.setAttribute('role', 'status');
+        app.prepend(aviso);
+      }
+      const guia = crear('nav', 'panel ux-pac-guia');
+      guia.setAttribute('aria-label', 'Ir a una sección del PAC');
+      guia.append(crear('strong', '', 'Ir a: '));
+      let destinos = [
+        ['Resumen', 'Indicadores de programación PAC'],
+        ['Programación', 'Control PAC y programación financiera'],
+        ['Presupuesto global', 'Asignación global por subtítulo'],
+        ['Comparación', 'Comparación financiera declarada'],
+      ];
+      if (![...app.querySelectorAll('h3')].some(h => h.textContent.trim().startsWith('Indicadores de programación PAC'))) {
+        destinos = destinos.filter(([etiqueta]) => etiqueta !== 'Resumen' && etiqueta !== 'Comparación');
+      }
+      const estado = crear('span', 'ux-nota');
+      estado.setAttribute('role', 'status');
+      for (const [etiqueta, titulo] of destinos) {
+        const boton = crear('button', '', etiqueta);
+        boton.type = 'button';
+        boton.addEventListener('click', () => {
+          const destino = [...app.querySelectorAll('h2,h3')].find(h => h.textContent.trim().startsWith(titulo));
+          if (!destino) { estado.textContent = 'La sección aún está cargando. Inténtalo nuevamente.'; return; }
+          estado.textContent = '';
+          destino.tabIndex = -1;
+          destino.scrollIntoView({block:'start'});
+          destino.focus({preventScroll:true});
+        });
+        guia.append(boton, document.createTextNode(' '));
+      }
+      guia.append(estado);
+      app.prepend(guia);
+    }
+    if (!selected && view === 'Inicio') {
+      const aviso = crear('p', 'notice ux-origen-datos', 'Datos de esta vista: solo este navegador y sitio. No se sincronizan automáticamente con otras cuentas, equipos ni con la aplicación conectada de prueba.');
+      aviso.setAttribute('role', 'status');
+      app.prepend(aviso);
+    }
     if (!selected && view === 'Cartera') {
       const contador = [...app.querySelectorAll('section.panel h3')].find(h => h.textContent.trim() === '1 procesos');
       if (contador) contador.textContent = '1 proceso';
@@ -1134,6 +1176,15 @@
     actualizarAyudaFinanciera();
     actualizarContextoFinanciero();
   };
+  // Acceso al módulo de personas; el servicio valida la sesión y el rol.
+  const navegacion = document.querySelector('#nav');
+  if (navegacion && location.pathname.startsWith('/referencia/')) {
+    const personas = document.createElement('button');
+    personas.type = 'button';
+    personas.textContent = 'Personas y perfiles';
+    personas.addEventListener('click', () => location.assign('/?modulo=administracion'));
+    navegacion.append(personas);
+  }
   // La carga inicial puede haber terminado antes de instalar las ayudas.
   if (document.querySelector('#app')?.children.length) mejorarPantalla();
 })();
